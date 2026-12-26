@@ -75,21 +75,31 @@ def _plan_option(value: str | None) -> str | None:
     return value
 
 
-def _summary_files(folder: Path) -> set[str]:
+def _summary_files(folder: Path) -> dict[str, tuple[int, int]]:
+    """Cada resumo da pasta com o que o identifica: inode e data."""
+    found: dict[str, tuple[int, int]] = {}
     try:
-        return {p.name for p in folder.glob("*.json")}
+        for path in folder.glob("*.json"):
+            info = path.stat()
+            found[path.name] = (info.st_ino, info.st_mtime_ns)
     except OSError:
-        return set()
+        pass
+    return found
 
 
-def _new_summary(folder: Path, before: set[str]) -> tuple[Path, dict[str, Any]] | None:
-    """O resumo gravado por esta rodada: o arquivo novo mais recente da pasta."""
+def _new_summary(
+    folder: Path, before: dict[str, tuple[int, int]]
+) -> tuple[Path, dict[str, Any]] | None:
+    """O resumo gravado por esta rodada: o arquivo novo ou regravado mais recente.
+
+    Uma rodada retomada reaproveita o ``run_uid`` e regrava o resumo da tentativa
+    interrompida: o nome não muda, o inode e a data sim.
+    """
     from quantilica.runner.run.summary import read_summary
 
-    fresh: list[Path] = []
-    for name in _summary_files(folder) - before:
-        fresh.append(folder / name)
-    for path in sorted(fresh, key=lambda p: p.stat().st_mtime, reverse=True):
+    now = _summary_files(folder)
+    fresh = [folder / name for name, mark in now.items() if before.get(name) != mark]
+    for path in sorted(fresh, key=lambda p: p.stat().st_mtime_ns, reverse=True):
         data = read_summary(path)
         if data is not None:
             return path, data

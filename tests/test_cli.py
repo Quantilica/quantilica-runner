@@ -158,6 +158,18 @@ def test_run_json_prints_only_the_summary(tmp_path: Path, fake_run: FakeRun) -> 
     assert data["resultado"] == "parcial"
 
 
+def test_a_resumed_round_prints_the_summary_it_rewrote(
+    tmp_path: Path, fake_run: FakeRun
+) -> None:
+    config = write_config(tmp_path)
+    runner.invoke(app, ["run", "rtn", "--config", str(config)])
+    # a retomada reaproveita o run_uid e regrava o mesmo arquivo
+    result = runner.invoke(app, ["run", "rtn", "--config", str(config), "--json"])
+    assert json.loads(result.output)["run_uid"] == "uid-1"
+    text = runner.invoke(app, ["run", "rtn", "--config", str(config)])
+    assert "rodada sem resumo" not in text.output
+
+
 def test_run_uses_the_config_environment_variable(
     tmp_path: Path, fake_run: FakeRun, monkeypatch: pytest.MonkeyPatch
 ) -> None:

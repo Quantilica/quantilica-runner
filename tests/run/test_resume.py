@@ -166,3 +166,22 @@ def test_config_hash_changes_with_what_changes_the_result(tmp_path: Path) -> Non
     assert state.config_hash(a.cfg, "rtn") != state.config_hash(b.cfg, "rtn")
     # o horário não muda o resultado de uma rodada
     assert state.config_hash(a.cfg, "rtn") == state.config_hash(c.cfg, "rtn")
+
+
+def test_resume_after_a_finished_conversion_closes_the_ledger_run(
+    tmp_path: Path,
+) -> None:
+    w = world(tmp_path, roles=("converter",))
+    plant(
+        w,
+        papeis=["converter"],
+        etapas={
+            "conversao": {
+                "estado": "ok",
+                "exit": 0,
+                "dados": {"execucao_aberta": True},
+            }
+        },
+    )
+    assert w.run() == 0
+    assert w.ledger.closed_runs == [(OLD_UID, "success")]

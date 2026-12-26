@@ -421,6 +421,9 @@ def stage_conversao(ctx: RoundContext) -> StageResult:
             details={"geracao": ctx.geracao.id if ctx.geracao else None},
         )
         ctx.ledger_run_open = True
+        # A retomada pula a conversão que já terminou: só este registro diz a ela
+        # que a execução aberta ainda pede fechamento.
+        ctx.set_stage_data("conversao", execucao_aberta=True)
 
         name = LEASE_NAME.format(fonte=ctx.source.id)
         try:

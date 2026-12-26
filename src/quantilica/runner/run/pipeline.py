@@ -205,6 +205,10 @@ def run_pipeline(ctx: RoundContext) -> None:
             and ctx.previous_records.get(name, {}).get("estado") == "ok"
         ):
             ctx.records[name] = dict(ctx.previous_records[name])
+            if name == "conversao" and ctx.records[name].get("dados", {}).get(
+                "execucao_aberta"
+            ):
+                ctx.ledger_run_open = True
             continue
         result = _execute(ctx, name)
         _merge(ctx, result)

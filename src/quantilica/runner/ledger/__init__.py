@@ -1,7 +1,7 @@
 """API pública do ledger embutido.
 
 Os nomes são resolvidos sob demanda: importar um submódulo (``db``, ``clock``...)
-não traz o servidor, o ``pydantic`` nem o ``httpx2``.
+não traz o servidor nem o ``pydantic``.
 """
 
 from __future__ import annotations

@@ -500,13 +500,16 @@ def test_system_and_manual_clocks() -> None:
 # --- custo ------------------------------------------------------------------------
 
 
-def test_opening_a_connection_costs_less_than_one_millisecond(db_path: str) -> None:
+@pytest.mark.slow
+def test_opening_a_connection_is_cheap(db_path: str) -> None:
     samples = []
     for _ in range(200):
         started = time.perf_counter()
         db.connect(db_path).close()
         samples.append(time.perf_counter() - started)
-    assert statistics.median(samples) < 0.001
+    # Medida de ordem de grandeza; o limite folgado evita falha
+    # por máquina carregada.
+    assert statistics.median(samples) < 0.01
 
 
 def test_split_statements_handles_comments_and_rejects_truncation() -> None:

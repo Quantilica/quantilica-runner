@@ -38,6 +38,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Any
@@ -73,8 +74,9 @@ _CAMPOS_DE_CURA = (
 )
 
 _MENSAGEM_SEM_OBJETO = (
-    "o objeto desta versão no depósito foi sobrescrito (ou o caminho é desconhecido): "
-    "peça o destino em POST batch/plan, suba e reenvie com verified=true"
+    "o objeto desta versão no Drive foi sobrescrito (ou o caminho "
+    "é desconhecido): peça o destino em POST batch/plan, suba e "
+    "reenvie com verified=true"
 )
 
 
@@ -139,13 +141,17 @@ def _fundir(itens: list[BatchItem]) -> list[BatchItem]:
 
 
 def _curar(
-    conn: sqlite3.Connection, duplicados: list[BatchItem]
+    conn: sqlite3.Connection,
+    duplicados: list[BatchItem],
+    fontes: Iterable[str] | None = None,
 ) -> set[tuple[str, str]]:
     """Preenche o que falta (só onde está nulo) na versão verificada repetida.
 
-    Devolve os pares em que alguma coluna foi de fato preenchida.
+    Só toca versões das ``fontes`` dadas (as da lista de coleta da chave; ``None``
+    não filtra). Devolve os pares em que alguma coluna foi de fato preenchida.
     """
     curados: set[tuple[str, str]] = set()
+    lista = None if fontes is None else _json(sorted(fontes))
     for item in duplicados:
         cursor = conn.execute(
             "UPDATE file_version SET"
@@ -159,6 +165,7 @@ def _curar(
             " requested_url = COALESCE(requested_url, ?7),"
             " server_date = COALESCE(server_date, ?8)"
             " WHERE original_path = ?9 AND sha256 = ?10 AND verified = 1"
+            " AND (?11 IS NULL OR source_id IN (SELECT value FROM json_each(?11)))"
             " AND ((etag IS NULL AND ?1 IS NOT NULL)"
             "   OR (last_modified IS NULL AND ?2 IS NOT NULL)"
             "   OR (source_modified_at IS NULL AND ?3 IS NOT NULL)"
@@ -177,6 +184,7 @@ def _curar(
                 _db_date(item.server_date),
                 item.original_path,
                 item.sha256,
+                lista,
             ),
         )
         if cursor.rowcount:
@@ -185,7 +193,10 @@ def _curar(
 
 
 def _reobservar(
-    conn: sqlite3.Connection, duplicados: list[BatchItem], agora_db: str
+    conn: sqlite3.Connection,
+    duplicados: list[BatchItem],
+    agora_db: str,
+    fontes: Iterable[str] | None = None,
 ) -> set[tuple[str, str]]:
     """A→B→A: o duplicado de uma versão que NÃO é a mais nova a traz de volta.
 
@@ -195,17 +206,19 @@ def _reobservar(
     ``meta``, incrementado na transação. Devolve os pares atualizados.
     """
     trazidos: set[tuple[str, str]] = set()
+    lista = None if fontes is None else _json(sorted(fontes))
     for item in duplicados:
         observado = to_db(item.observed_at)
         row = conn.execute(
             "SELECT fv.id FROM file_version fv"
             " WHERE fv.original_path = ? AND fv.sha256 = ? AND fv.verified = 1"
             " AND ? > fv.observed_at"
+            " AND (?4 IS NULL OR fv.source_id IN (SELECT value FROM json_each(?4)))"
             " AND EXISTS (SELECT 1 FROM file_version o"
             "   WHERE o.original_path = fv.original_path AND o.sha256 <> fv.sha256"
             "   AND o.source_id = fv.source_id"
             "   AND (o.observed_at, o.id) > (fv.observed_at, fv.id))",
-            (item.original_path, item.sha256, observado),
+            (item.original_path, item.sha256, observado, lista),
         ).fetchone()
         if row is None:
             continue
@@ -234,6 +247,7 @@ def registrar(
     agora: datetime,
     key_id: str | None,
     runs: dict[str, int] | None = None,
+    fontes: Iterable[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Grava o lote (na transação do chamador) e devolve o resultado de cada item.
 
@@ -247,7 +261,9 @@ def registrar(
     caminho), ``repaired`` e ``warnings``. A ordem é a dos itens recebidos.
 
     ``agora`` é o instante lido depois do ``BEGIN IMMEDIATE``. ``runs`` é o
-    ``{run_uid: id}`` já resolvido (quando o chamador o resolveu antes).
+    ``{run_uid: id}`` já resolvido (quando o chamador o resolveu antes). ``fontes``
+    limita a cura, a reobservação e o reparo às versões dessas fontes (a lista de
+    coleta da chave); ``None`` não filtra.
     """
     agora_db = to_db(agora)
     if runs is None:
@@ -415,19 +431,21 @@ def registrar(
             escritos,
         )
 
+    lista_fontes = None if fontes is None else _json(sorted(fontes))
     # Reparo do objeto sobrescrito: a versão existente passa a apontar para o novo.
     for _n, item in reparos:
         conn.execute(
             "UPDATE file_version SET gdrive_path = ?, outcome = 'inserted'"
-            " WHERE original_path = ? AND sha256 = ? AND verified = 1",
-            (item.gdrive_path, item.original_path, item.sha256),
+            " WHERE original_path = ? AND sha256 = ? AND verified = 1"
+            " AND (?4 IS NULL OR source_id IN (SELECT value FROM json_each(?4)))",
+            (item.gdrive_path, item.original_path, item.sha256, lista_fontes),
         )
     # Duplicados: cura a versão que eles repetem e, se ela deixou de ser a mais nova
     # do caminho (A, B, A), a traz de volta.
     if duplicados:
         itens_dup = _fundir([i for _n, i in duplicados])
-        curados = _curar(conn, itens_dup)
-        trazidos = _reobservar(conn, itens_dup, agora_db)
+        curados = _curar(conn, itens_dup, fontes)
+        trazidos = _reobservar(conn, itens_dup, agora_db, fontes)
         for n, item in duplicados:
             par = (item.original_path, item.sha256)
             resultados[n]["healed"] = par in curados
@@ -653,6 +671,29 @@ def _owners_of_cited_runs(
     return [key for (key,) in rows]
 
 
+def _conferir_escopo(
+    conn: sqlite3.Connection, caller: Caller, items: list[BatchItem]
+) -> None:
+    """Recusa (403, nada gravado) o lote que toca versão de fonte fora da lista de
+    coleta da chave: o mesmo caminho, o mesmo par ``(caminho, sha256)`` ou o mesmo
+    ``event_id`` de uma versão que já existe em outra fonte."""
+    rows = conn.execute(
+        "SELECT DISTINCT source_id FROM file_version WHERE"
+        " original_path IN (SELECT value FROM json_each(?1))"
+        " OR event_id IN (SELECT value FROM json_each(?2))",
+        (
+            _json(list(dict.fromkeys(i.original_path for i in items))),
+            _json([str(i.event_id) for i in items]),
+        ),
+    ).fetchall()
+    recusadas = sorted({s for (s,) in rows if s not in caller.collect})
+    if recusadas:
+        raise auth.forbidden(
+            "Fontes fora da lista de coleta desta chave: " + ", ".join(recusadas) + ".",
+            sources=recusadas,
+        )
+
+
 def write_batch(conn: sqlite3.Connection, caller: Caller, request: Request) -> Response:
     """``POST batch``: grava o lote numa transação, idempotente por ``event_id``."""
     raw = entry.read_body(request, "POST /ingest/batch")
@@ -674,5 +715,8 @@ def write_batch(conn: sqlite3.Connection, caller: Caller, request: Request) -> R
                 cited_run_key_ids=_owners_of_cited_runs(conn, items),
             ),
         )
-        resultados = registrar(conn, items, agora=now, key_id=caller.key_id)
+        _conferir_escopo(conn, caller, items)
+        resultados = registrar(
+            conn, items, agora=now, key_id=caller.key_id, fontes=caller.collect
+        )
     return Response(200, {"results": resultados, "counts": contagens(resultados)})

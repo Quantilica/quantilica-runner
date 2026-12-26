@@ -682,8 +682,14 @@ def test_two_waiting_updates_do_not_stack(folders: Folders) -> None:
     fake = FakeTime()
     inner: list[Busy | HeldRoundLock] = []
 
+    other = FakeTime()
+
     def second() -> None:
-        inner.append(RoundLock(folders).acquire_exclusive(wait=5.0))
+        inner.append(
+            RoundLock(folders, sleep=other.sleep, clock=other.clock).acquire_exclusive(
+                wait=5.0
+            )
+        )
 
     fake.on_sleep = second
     first = RoundLock(folders, sleep=fake.sleep, clock=fake.clock)
@@ -692,6 +698,42 @@ def test_two_waiting_updates_do_not_stack(folders: Folders) -> None:
     assert inner
     assert all(isinstance(b, Busy) and b.reason == "atualizacao" for b in inner)
     running.release()
+
+
+def test_update_waits_out_a_round_that_is_only_checking_the_barrier(
+    folders: Folders,
+) -> None:
+    folders.updating_lock.parent.mkdir(parents=True, exist_ok=True)
+    checking = os.open(folders.updating_lock, os.O_RDWR | os.O_CREAT, 0o600)
+    fcntl.flock(checking, fcntl.LOCK_SH)  # a rodada conferindo a barreira
+    fake = FakeTime()
+    sleeps_seen: list[int] = []
+
+    def release_check() -> None:
+        sleeps_seen.append(1)
+        if len(sleeps_seen) == 3:
+            os.close(checking)
+
+    fake.on_sleep = release_check
+    updater = RoundLock(folders, sleep=fake.sleep, clock=fake.clock)
+    result = updater.acquire_exclusive(wait=30.0)
+    assert isinstance(result, HeldRoundLock)
+    assert len(fake.sleeps) == 3
+    result.release()
+
+
+def test_update_gives_up_on_a_barrier_that_stays_taken(folders: Folders) -> None:
+    folders.updating_lock.parent.mkdir(parents=True, exist_ok=True)
+    other = os.open(folders.updating_lock, os.O_RDWR | os.O_CREAT, 0o600)
+    fcntl.flock(other, fcntl.LOCK_EX)
+    try:
+        fake = FakeTime()
+        updater = RoundLock(folders, sleep=fake.sleep, clock=fake.clock)
+        result = updater.acquire_exclusive(wait=30.0)
+        assert isinstance(result, Busy) and result.reason == "atualizacao"
+        assert 0 < sum(fake.sleeps) <= 1.5  # insistiu, mas por pouco tempo
+    finally:
+        os.close(other)
 
 
 def test_round_lock_files_use_the_configured_paths(folders: Folders) -> None:

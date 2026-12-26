@@ -41,6 +41,10 @@ STREAM_MARKERS = ("quantilica", "ingest")
 ROUND_LOCK_WAIT = 30.0
 #: Passo da espera do ``update --esperar`` pelas rodadas em curso.
 UPDATE_STEP = 5.0
+#: Quanto a atualização insiste na barreira: uma rodada só a segura por um instante.
+BARRIER_WAIT = 1.0
+#: Passo da insistência na barreira.
+BARRIER_STEP = 0.1
 
 BusyReason = Literal["sobreposicao", "indeterminada", "orfa", "atualizacao", "rodada"]
 KillOutcome = Literal["morto", "ausente", "recusado", "outro_grupo"]
@@ -591,6 +595,20 @@ class RoundLock:
             self._sleep(0.5)
         return HeldRoundLock([fd], exclusive=False)
 
+    def _take_barrier(self, fd: int, patience: float) -> bool:
+        """``LOCK_EX`` na barreira, insistindo por ``patience`` segundos.
+
+        Uma rodada que está conferindo a barreira a segura compartilhada por um
+        instante; isso não é outra atualização e não pode recusar esta.
+        """
+        deadline = self._clock() + patience
+        while not _try_flock(fd, fcntl.LOCK_EX):
+            now = self._clock()
+            if now >= deadline:
+                return False
+            self._sleep(min(BARRIER_STEP, deadline - now))
+        return True
+
     def acquire_exclusive(
         self, *, wait: float = 0.0, step: float = UPDATE_STEP
     ) -> HeldRoundLock | Busy:
@@ -604,7 +622,7 @@ class RoundLock:
         barrier: int | None = None
         if wait > 0:
             barrier = self._open(self.barrier_path)
-            if not _try_flock(barrier, fcntl.LOCK_EX):
+            if not self._take_barrier(barrier, min(wait, BARRIER_WAIT)):
                 os.close(barrier)
                 return Busy("atualizacao", message="outra atualização já espera")
         fd = self._open(self.round_path)

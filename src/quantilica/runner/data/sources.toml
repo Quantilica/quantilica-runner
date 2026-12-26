@@ -1,0 +1,303 @@
+# Fatos públicos de cada fonte. Uma tabela por fonte, indexada pelo id.
+
+# Campos: distribuicao, aliases, pool, subpasta_bruto, plano_excluido, restricao,
+# cadencia (ausente quando a fonte não tem periodicidade fixa) e tls_legado.
+
+[fontes.anac]
+distribuicao = "anac-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "anac"
+plano_excluido = false
+restricao = false
+cadencia = "daily"
+tls_legado = false
+
+[fontes.aneel]
+distribuicao = "aneel-fetcher"
+aliases = []
+pool = "network-light"
+subpasta_bruto = "aneel"
+plano_excluido = false
+restricao = false
+cadencia = "daily"
+tls_legado = false
+
+[fontes.anp]
+distribuicao = "anp-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "anp"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.antt]
+distribuicao = "antt-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "antt"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.b3]
+distribuicao = "b3-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "b3"
+plano_excluido = false
+restricao = true
+cadencia = "daily"
+tls_legado = false
+
+[fontes.bcb-microdados]
+distribuicao = "bcb-microdados-fetcher"
+aliases = ["bcb_microdados"]
+pool = "cpu-analysis"
+subpasta_bruto = "bcb-microdados"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.bcb-sgs]
+distribuicao = "bcb-sgs-fetcher"
+aliases = ["bcb"]
+pool = "network-light"
+subpasta_bruto = "bcb-sgs"
+plano_excluido = true
+restricao = false
+cadencia = "daily"
+tls_legado = false
+
+[fontes.camara]
+distribuicao = "camara-fetcher"
+aliases = []
+pool = "network-light"
+subpasta_bruto = "camara"
+plano_excluido = false
+restricao = false
+cadencia = "daily"
+tls_legado = false
+
+[fontes.capes]
+distribuicao = "capes-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "capes"
+plano_excluido = false
+restricao = false
+cadencia = "yearly"
+tls_legado = false
+
+[fontes.comex]
+distribuicao = "comex-fetcher"
+aliases = ["secex-comex"]
+pool = "heavy-io"
+subpasta_bruto = "comex"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = true
+
+[fontes.cvm]
+distribuicao = "cvm-fetcher"
+aliases = []
+pool = "cpu-analysis"
+subpasta_bruto = "cvm"
+plano_excluido = false
+restricao = false
+cadencia = "daily"
+tls_legado = false
+
+[fontes.datasus]
+distribuicao = "datasus-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "datasus"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.ibge-referencia]
+distribuicao = "ibge-referencia-fetcher"
+aliases = []
+pool = "network-light"
+subpasta_bruto = "ibge-referencia"
+plano_excluido = false
+restricao = false
+cadencia = "yearly"
+tls_legado = false
+
+[fontes.ibge-sidra]
+distribuicao = "ibge-sidra-fetcher"
+aliases = ["sidra", "ibge"]
+pool = "network-light"
+subpasta_bruto = "ibge-sidra"
+plano_excluido = true
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.inep]
+distribuicao = "inep-fetcher"
+aliases = []
+pool = "cpu-analysis"
+subpasta_bruto = "inep"
+plano_excluido = false
+restricao = false
+cadencia = "yearly"
+tls_legado = true
+
+[fontes.infosiga]
+distribuicao = "infosiga-fetcher"
+aliases = []
+pool = "network-light"
+subpasta_bruto = "infosiga"
+plano_excluido = false
+restricao = false
+tls_legado = false
+
+[fontes.inmet]
+distribuicao = "inmet-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "inmet"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.inpe]
+distribuicao = "inpe-fetcher"
+aliases = []
+pool = "network-light"
+subpasta_bruto = "inpe"
+plano_excluido = false
+restricao = false
+cadencia = "daily"
+tls_legado = false
+
+[fontes.ipeadata]
+distribuicao = "ipeadata-fetcher"
+aliases = []
+pool = "network-light"
+subpasta_bruto = "ipeadata"
+plano_excluido = false
+restricao = false
+cadencia = "daily"
+tls_legado = false
+
+[fontes.loterias]
+distribuicao = "loterias-fetcher"
+aliases = []
+pool = "network-light"
+subpasta_bruto = "loterias"
+plano_excluido = false
+restricao = false
+cadencia = "irregular"
+tls_legado = false
+
+[fontes.ons]
+distribuicao = "ons-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "ons"
+plano_excluido = false
+restricao = false
+cadencia = "daily"
+tls_legado = false
+
+[fontes.pdet]
+distribuicao = "pdet-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "pdet"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.pgfn]
+distribuicao = "pgfn-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "pgfn"
+plano_excluido = false
+restricao = false
+cadencia = "quarterly"
+tls_legado = false
+
+[fontes.rfb-cnpj]
+distribuicao = "rfb-cnpj-fetcher"
+aliases = ["rfb"]
+pool = "heavy-io"
+subpasta_bruto = "rfb-cnpj"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.rtn]
+distribuicao = "rtn-fetcher"
+aliases = ["stn-rtn"]
+pool = "network-light"
+subpasta_bruto = "rtn"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.siconfi]
+distribuicao = "siconfi-fetcher"
+aliases = []
+pool = "network-light"
+subpasta_bruto = "siconfi"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.sigtap]
+distribuicao = "sigtap-fetcher"
+aliases = ["datasus-sigtap"]
+pool = "network-light"
+subpasta_bruto = "sigtap"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.tesouro-direto]
+distribuicao = "tesouro-direto-fetcher"
+aliases = ["td", "tddata", "tesouro_direto"]
+pool = "heavy-io"
+subpasta_bruto = "tesouro-direto"
+plano_excluido = false
+restricao = false
+cadencia = "weekdays"
+tls_legado = false
+
+[fontes.transparencia-sp]
+distribuicao = "transparencia-sp-fetcher"
+aliases = ["transparencia_sp"]
+pool = "heavy-io"
+subpasta_bruto = "transparencia-sp"
+plano_excluido = false
+restricao = false
+cadencia = "monthly"
+tls_legado = false
+
+[fontes.tse]
+distribuicao = "tse-fetcher"
+aliases = []
+pool = "heavy-io"
+subpasta_bruto = "tse"
+plano_excluido = false
+restricao = false
+cadencia = "irregular"
+tls_legado = false

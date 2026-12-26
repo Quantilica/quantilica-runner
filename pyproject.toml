@@ -61,6 +61,7 @@ markers = [
   "contract: teste da suíte de contrato do ledger (roda contra cada alvo)",
   "embedded_only: teste que só faz sentido contra o servidor embutido",
   "slow: teste lento (volume sintético)",
+  "known_divergence(reason): caso em que o portal difere de propósito; o alvo both não compara",
 ]
 
 [tool.coverage.run]

@@ -15,6 +15,15 @@ from quantilica.runner.ledger.dispatch import LedgerServer
 from quantilica.runner.ledger.keys import HostKeys
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--contract-target",
+        default="embedded",
+        choices=("embedded", "url", "both"),
+        help="alvo da suíte de contrato: servidor embutido, URL de um portal ou os dois",
+    )
+
+
 @pytest.fixture
 def clock() -> ManualClock:
     return ManualClock()

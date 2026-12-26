@@ -19,7 +19,12 @@ classifiers = [
 ]
 dependencies = [
     "quantilica-core[ledger-contract]>=0.40.0",
+    "typer>=0.16",
 ]
+
+[project.optional-dependencies]
+# Conversão do bruto em lake: só a geração que converte precisa disto.
+lake = ["quantilica-analytics>=0.24.2"]
 
 [dependency-groups]
 dev = [
@@ -27,6 +32,8 @@ dev = [
     "pyright>=1.1.380",
     "pytest>=8.0.0",
     "pytest-cov>=7.1",
+    "quantilica-analytics>=0.24.2",
+    "pyarrow>=22.0.0",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -39,6 +46,9 @@ build-backend = "hatchling.build"
 
 [tool.uv]
 required-version = ">=0.9"
+# PROVISÓRIO: o checkout vizinho do analytics pertence a um workspace que fixa o core no
+# checkout principal; a sobreposição força o core do worktree também para ele.
+override-dependencies = ["quantilica-core[ledger-contract]>=0.40.0"]
 
 # Índices: o uv procura em ordem e para no primeiro que tem o pacote. O índice
 # Quantilica vem antes do PyPI; o que ele não hospeda responde 404 e cai no PyPI.
@@ -51,8 +61,10 @@ name = "pypi"
 url = "https://pypi.org/simple/"
 
 # PROVISÓRIO: sai antes do primeiro release. O contrato do ledger ainda não tem release do core.
+# PROVISÓRIO: idem para o analytics, que aponta para o checkout vizinho e não vale em release.
 [tool.uv.sources]
 quantilica-core = { path = "../.worktrees/runner-contrato-core", editable = true }
+quantilica-analytics = { path = "../quantilica-analytics", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -62,6 +74,11 @@ markers = [
   "embedded_only: teste que só faz sentido contra o servidor embutido",
   "slow: teste lento (volume sintético)",
   "known_divergence(reason): caso em que o portal difere de propósito; o alvo both não compara",
+  "systemd: precisa de systemd-analyze no PATH",
+  "lake: precisa de quantilica-analytics e pyarrow instalados",
+  "real_fetcher: precisa de um fetcher real instalado",
+  "network: precisa do índice público; nunca roda por padrão",
+  "fs_real: precisa de um sistema de arquivos escolhido por QUANTILICA_TEST_FS_DIR; pula sem a variável",
 ]
 
 [tool.coverage.run]

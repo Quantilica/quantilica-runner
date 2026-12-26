@@ -283,6 +283,38 @@ def test_failed_sync_still_registers_what_was_downloaded(tmp_path: Path) -> None
     assert summary["etapas"]["registro"]["estado"] == "ok"
 
 
+def test_failed_sync_does_not_let_the_conversion_run(tmp_path: Path) -> None:
+    converted: list[bool] = []
+
+    def conversao(ctx: RoundContext) -> StageResult:
+        converted.append(True)
+        return StageResult(0)
+
+    fake = FakeCollection(script={"sync": [SyncResult(1, total=1, failed=1)]})
+    w = world(
+        tmp_path, fake, roles=("coletar", "converter"), stages={"conversao": conversao}
+    )
+    assert w.run() == 1
+    assert fake.calls == ["sync", "register"]
+    assert converted == []
+    assert w.last_summary()["etapas"]["registro"]["estado"] == "ok"
+
+
+def test_partial_sync_still_lets_the_conversion_run(tmp_path: Path) -> None:
+    converted: list[bool] = []
+
+    def conversao(ctx: RoundContext) -> StageResult:
+        converted.append(True)
+        return StageResult(0)
+
+    fake = FakeCollection(script={"sync": [SyncResult(3, total=2, failed=1)]})
+    w = world(
+        tmp_path, fake, roles=("coletar", "converter"), stages={"conversao": conversao}
+    )
+    assert w.run() == 3
+    assert converted == [True]
+
+
 def test_register_failure_is_the_round_failure(tmp_path: Path) -> None:
     fake = FakeCollection(script={"register": [RegisterResult(1)]})
     w = world(tmp_path, fake)

@@ -275,4 +275,7 @@ def stage_registro(ctx: RoundContext) -> StageResult:
             return StageResult(
                 sent.exit_code, detail=sent.detail or "envio da réplica", data=block
             )
-    return StageResult(0, data=block)
+    # A coleta que falhou deixa o registro drenar, mas não deixa a conversão gravar
+    # o estado do build sobre ela: só o código 3 (parcial) segue adiante.
+    failed = ctx.exit_code not in (0, int(exitcodes.PARTIAL))
+    return StageResult(0, data=block, stop=True if failed else None)

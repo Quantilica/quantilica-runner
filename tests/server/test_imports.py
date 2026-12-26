@@ -21,6 +21,8 @@ ALWAYS_FORBIDDEN = {"sqlalchemy", "fastapi", "quantilica_portal", "workers"}
 HTTPX_MODULES = {"ledger/transport.py", "ledgerapi.py"}
 #: Único módulo que importa o analytics (só roda dentro da geração que converte).
 ANALYTICS_MODULES = {"build_child.py"}
+#: Módulos de linha de comando, os únicos que importam o ``typer``.
+TYPER_MODULES = {"cli.py"}
 #: Só biblioteca padrão (mais os irmãos do próprio pacote).
 STDLIB_ONLY = {
     "ledger/errors.py",
@@ -78,6 +80,8 @@ def _allowed(module: str, level: int, relative_path: str) -> str | None:
         if any(module == ok or module.startswith(ok + ".") for ok in CORE_ALLOWED):
             return None
         return f"{module} fora da lista permitida"
+    if top == "typer" and relative_path in TYPER_MODULES:
+        return None
     return f"{top} não está na lista permitida"
 
 

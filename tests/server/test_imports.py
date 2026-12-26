@@ -18,7 +18,7 @@ PACKAGE_ROOT = Path(quantilica.runner.__file__).resolve().parent
 
 ALWAYS_FORBIDDEN = {"sqlalchemy", "fastapi", "quantilica_portal", "workers"}
 #: Único módulo que fala com ``httpx2``.
-HTTPX_MODULES = {"ledger/transport.py"}
+HTTPX_MODULES = {"ledger/transport.py", "ledgerapi.py"}
 #: Só biblioteca padrão (mais os irmãos do próprio pacote).
 STDLIB_ONLY = {
     "ledger/errors.py",

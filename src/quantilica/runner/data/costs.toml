@@ -1,0 +1,27 @@
+# Custo de reconstruir cada fonte. Só entram fontes com medição; as demais valem
+# "nao_medido" em todos os campos. Tempo em duração (parse_duration), tamanhos em GB.
+# "origem" é "medido" ou "nao_medido"; "parametros" descreve as condições da medição.
+
+[fontes.pdet]
+bruto_gb = "nao_medido"
+lake_gb = "nao_medido"
+tempo_reconstrucao = "759m"
+memoria_pico_gb = 5.4
+origem = "medido"
+parametros = "conversão, 2 workers, 10 GB"
+
+[fontes.rfb-cnpj]
+bruto_gb = "nao_medido"
+lake_gb = "nao_medido"
+tempo_reconstrucao = "942m"
+memoria_pico_gb = 2.3
+origem = "medido"
+parametros = "conversão, 4 workers, 10 GB"
+
+[fontes.datasus]
+bruto_gb = "nao_medido"
+lake_gb = "nao_medido"
+tempo_reconstrucao = "nao_medido"
+memoria_pico_gb = 32.0
+origem = "medido"
+parametros = "conversão, 5 workers, 5 GB; atingiu o teto de 32 GB e não terminou em mais de 21 h"

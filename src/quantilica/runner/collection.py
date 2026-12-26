@@ -9,10 +9,15 @@ Ordem das chamadas numa rodada:
 
 * com ``streams_during_sync``: ``start_registration`` -> ``check`` -> ``plan`` ->
   ``sync`` -> ``finish_registration``. O registro corre junto do ``sync`` e termina
-  também depois de um ``sync`` que falhou, para drenar o que já foi baixado;
+  também depois de um ``sync`` que falhou e de uma exceção em ``check``, ``plan`` ou
+  ``sync``, para drenar o que já foi baixado. Se o dreno falha, o ``pgid`` continua na
+  trava para a recuperação de órfã encerrar o processo;
 * sem ele: ``check`` -> ``plan`` -> ``sync`` -> ``register``.
 
-Quem grava o ``pgid`` do registro concorrente na trava é a rodada, não a coleta.
+Quem grava o ``pgid`` do registro concorrente na trava é a rodada, não a coleta. O
+registro concorrente é um passo em segundo plano: a coleta o inicia com
+``ctx.start_step`` (mesmo log, rastreador e marca de interrupção de ``run_step``) e o
+drena com ``wait`` e ``terminate`` do ``StepHandle``.
 """
 
 from __future__ import annotations
@@ -27,7 +32,7 @@ from .config import RunnerConfig
 from .ledgerapi import CurrentVersion, LedgerAccess
 from .locks import HeldSourceLock
 from .paths import Folders
-from .proc import Deadline, StepOutcome
+from .proc import Deadline, StepHandle, StepOutcome
 
 ENTRY_POINT_GROUP = "quantilica.runner.collection"
 ENTRY_POINT_NAME = "default"
@@ -152,6 +157,17 @@ class RoundContext(Protocol):
         grace_seconds: float = 10,
         deadline: Deadline | None = None,
     ) -> StepOutcome: ...
+
+    def start_step(
+        self,
+        argv: Sequence[str],
+        *,
+        name: str,
+        env_extra: Mapping[str, str] | None = None,
+        pausable: bool = False,
+    ) -> StepHandle:
+        """Inicia um passo em segundo plano, em grupo próprio, e devolve o handle."""
+        ...
 
 
 class Collection(Protocol):

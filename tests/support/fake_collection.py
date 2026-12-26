@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import signal
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,6 +27,14 @@ from quantilica.runner.collection import (
     SyncResult,
 )
 from quantilica.runner.ledgerapi import CurrentVersion
+from quantilica.runner.proc import StepHandle, StepTracker, start_step
+
+#: O registro concorrente de mentira: roda até a marca de parada aparecer.
+_STREAM_CODE = (
+    "import os, time\n"
+    "while not os.path.exists(os.environ['FAKE_STREAM_STOP']):\n"
+    "    time.sleep(0.05)\n"
+)
 
 Scripted = Any  # resultado ou ``Callable[[ctx], resultado]``
 
@@ -33,6 +42,8 @@ Scripted = Any  # resultado ou ``Callable[[ctx], resultado]``
 @dataclass(frozen=True)
 class FakeHandle:
     pgid: int | None = None
+    step: StepHandle | None = None
+    stop_file: Path | None = None
 
 
 class FakeLock:
@@ -56,6 +67,35 @@ class FakeContext:
     ledger: Any = None
     folders: Any = None
     deposit: Any = None
+    scratch: Path | None = None
+    tracker: StepTracker = field(default_factory=StepTracker)
+    handles: list[StepHandle] = field(default_factory=list)
+
+    def start_step(
+        self,
+        argv: Sequence[str],
+        *,
+        name: str,
+        env_extra: Mapping[str, str] | None = None,
+        pausable: bool = False,
+    ) -> StepHandle:
+        """O ``start_step`` da rodada: passo real em grupo próprio e rastreado."""
+        handle = start_step(
+            argv,
+            name=name,
+            env_extra=env_extra,
+            pausable=pausable,
+            tracker=self.tracker,
+            grace_seconds=5.0,
+            poll=0.05,
+        )
+        self.handles.append(handle)
+        return handle
+
+    def close(self) -> None:
+        """Encerra os passos que o teste deixou rodando."""
+        for handle in self.handles:
+            handle.terminate(1.0)
 
 
 @dataclass(frozen=True)
@@ -72,12 +112,15 @@ class FakeCollection:
         crash_after: str | None = None,
         journal: Path | None = None,
         pgid: int | None = 4242,
+        spawn: bool = False,
     ) -> None:
         self.streams_during_sync = streams_during_sync
         self.script = {k: list(v) for k, v in (script or {}).items()}
         self.crash_after = crash_after
         self.journal = journal
         self.pgid = pgid
+        #: ``True``: o registro concorrente é um passo real iniciado por ``ctx.start_step``.
+        self.spawn = spawn
         self.calls: list[str] = []
         self.counts: dict[str, int] = {}
         self.downloaded = 0
@@ -126,7 +169,18 @@ class FakeCollection:
         if not self.streams_during_sync:
             raise AssertionError("start_registration sem streams_during_sync")
         self._record("start_registration")
-        handle = self._next("start_registration", FakeHandle(self.pgid), ctx)
+        default = FakeHandle(self.pgid)
+        if self.spawn:
+            assert ctx.scratch is not None, "spawn precisa de ctx.scratch"
+            stop = ctx.scratch / "parar-registro"
+            stop.unlink(missing_ok=True)
+            step = ctx.start_step(
+                [sys.executable, "-c", _STREAM_CODE],
+                name="ingest-stream",
+                env_extra={"FAKE_STREAM_STOP": str(stop)},
+            )
+            default = FakeHandle(step.pgid, step, stop)
+        handle = self._next("start_registration", default, ctx)
         self._after("start_registration")
         return handle
 
@@ -142,8 +196,16 @@ class FakeCollection:
         if not self.streams_during_sync:
             raise AssertionError("finish_registration sem streams_during_sync")
         self._record("finish_registration")
+        drained = 0
+        if getattr(handle, "step", None) is not None:
+            handle.stop_file.write_text("parar", encoding="utf-8")
+            outcome = handle.step.wait(drain_seconds)
+            if outcome is None:  # o dreno estourou: encerra o que sobrou
+                outcome = handle.step.terminate()
+            drained = outcome.exit_code
         result = self._next(
-            "finish_registration", RegisterResult(0, registered=self.downloaded)
+            "finish_registration",
+            RegisterResult(drained, registered=self.downloaded),
         )
         self._after("finish_registration")
         return result
@@ -188,8 +250,10 @@ def drive_round(
     """A ordem das chamadas que o ``run`` faz: o modelo contra o qual o contrato vale.
 
     Com registro concorrente: iniciar (e gravar o ``pgid`` na trava), ``check``,
-    ``plan``, ``sync`` e drenar, inclusive quando o ``sync`` falha. Sem ele: ``check``,
-    ``plan``, ``sync`` e ``register``.
+    ``plan``, ``sync`` e drenar, inclusive quando o ``sync`` falha ou quando ``check``,
+    ``plan`` ou ``sync`` levantam. O ``pgid`` só sai da trava depois de um dreno que
+    deu certo: se o dreno falha, fica para a recuperação de órfã. Sem registro
+    concorrente: ``check``, ``plan``, ``sync`` e ``register``.
     """
     handle = None
     if collection.streams_during_sync:
@@ -200,8 +264,13 @@ def drive_round(
         collection.check(ctx, out=raw)
         collection.plan(ctx, raw_plan=raw, plan=plan)
         synced = collection.sync(ctx, mode or Full())
-    except BaseException:
+    except BaseException as error:
         if handle is not None:
+            try:
+                collection.finish_registration(handle, drain_seconds=600)
+            except Exception:
+                # o dreno falhou: o pgid fica na trava e o erro da rodada é o que sobe
+                raise error from None
             ctx.lock.set_stream_pgid(None)
         raise
     if handle is not None:

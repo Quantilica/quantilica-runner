@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import signal
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from importlib import metadata
 from pathlib import Path
 
@@ -52,8 +53,10 @@ def make(streaming: bool) -> Factory:
 
 
 @pytest.fixture
-def ctx() -> FakeContext:
-    return FakeContext(FakeSource("fonte-a"))
+def ctx(tmp_path: Path) -> Iterator[FakeContext]:
+    context = FakeContext(FakeSource("fonte-a"), scratch=tmp_path)
+    yield context
+    context.close()
 
 
 # --- ordem das chamadas ----------------------------------------------------------
@@ -108,6 +111,7 @@ def test_registration_drains_what_was_downloaded_after_a_failed_sync(
 ) -> None:
     col = FakeCollection(
         streams_during_sync=True,
+        spawn=True,
         script={"sync": [SyncResult(1, total=5, succeeded=2, failed=3)]},
     )
     out = drive_round(col, ctx, workdir=tmp_path)
@@ -126,16 +130,94 @@ def test_partial_sync_exit_3_still_registers(
     assert out.registered.registered == 3
 
 
-def test_pgid_is_cleared_when_the_round_raises(
+@pytest.mark.parametrize("stage", ["check", "plan", "sync"])
+def test_registration_is_drained_when_the_round_raises(
+    ctx: FakeContext, tmp_path: Path, stage: str
+) -> None:
+    def boom(_: object) -> StepResult:
+        raise RuntimeError(f"falha no {stage}")
+
+    col = FakeCollection(streams_during_sync=True, spawn=True, script={stage: [boom]})
+    with pytest.raises(RuntimeError, match=f"falha no {stage}"):
+        drive_round(col, ctx, workdir=tmp_path)
+    assert col.calls[-1] == "finish_registration"
+    assert ctx.lock.stream_pgid is None
+    assert ctx.lock.history[-1] is None
+    (handle,) = ctx.handles
+    assert handle.outcome is not None  # o stream real foi drenado, não largado
+
+
+def test_pgid_stays_on_the_lock_when_the_drain_fails_after_an_error(
+    ctx: FakeContext, tmp_path: Path
+) -> None:
+    def boom(_: object) -> StepResult:
+        raise RuntimeError("falha no sync")
+
+    def drain_fails(_: object) -> RegisterResult:
+        raise OSError("dreno falhou")
+
+    col = FakeCollection(
+        streams_during_sync=True,
+        pgid=777,
+        script={"sync": [boom], "finish_registration": [drain_fails]},
+    )
+    with pytest.raises(RuntimeError, match="falha no sync"):
+        drive_round(col, ctx, workdir=tmp_path)
+    assert col.calls[-1] == "finish_registration"
+    assert ctx.lock.stream_pgid == 777  # a recuperação de órfã encerra o grupo
+
+
+def test_pgid_stays_on_the_lock_when_the_normal_drain_fails(
+    ctx: FakeContext, tmp_path: Path
+) -> None:
+    def drain_fails(_: object) -> RegisterResult:
+        raise OSError("dreno falhou")
+
+    col = FakeCollection(
+        streams_during_sync=True,
+        pgid=777,
+        script={"finish_registration": [drain_fails]},
+    )
+    with pytest.raises(OSError, match="dreno falhou"):
+        drive_round(col, ctx, workdir=tmp_path)
+    assert ctx.lock.stream_pgid == 777
+
+
+def test_the_sequential_flow_has_nothing_to_drain_when_the_round_raises(
     ctx: FakeContext, tmp_path: Path
 ) -> None:
     def boom(_: object) -> StepResult:
         raise RuntimeError("falha no check")
 
-    col = FakeCollection(streams_during_sync=True, script={"check": [boom]})
-    with pytest.raises(RuntimeError, match="falha no check"):
+    col = FakeCollection(streams_during_sync=False, script={"check": [boom]})
+    with pytest.raises(RuntimeError):
         drive_round(col, ctx, workdir=tmp_path)
-    assert ctx.lock.stream_pgid is None
+    assert col.calls == ["check"]
+
+
+# --- registro concorrente como passo em segundo plano --------------------------
+
+
+def test_streaming_registration_runs_as_a_background_step(
+    ctx: FakeContext, tmp_path: Path
+) -> None:
+    col = FakeCollection(streams_during_sync=True, spawn=True)
+    seen: list[tuple[int | None, bool]] = []
+
+    def during_sync(c: FakeContext) -> SyncResult:
+        step = c.handles[0]
+        seen.append((c.lock.stream_pgid, step.outcome is None))
+        return SyncResult(0, total=1, succeeded=1)
+
+    col.script["sync"] = [during_sync]
+    out = drive_round(col, ctx, workdir=tmp_path)
+    (step,) = ctx.handles
+    assert seen == [(step.pgid, True)]  # a trava guardou o pgid do passo real
+    assert step.pgid not in (None, os.getpgrp())
+    assert ctx.lock.history == [step.pgid, None]
+    assert out.registered.exit_code == 0
+    assert step.outcome is not None and step.outcome.exit_code == 0
+    assert ctx.tracker.active() == []
 
 
 # --- queda no meio -----------------------------------------------------------------

@@ -517,3 +517,18 @@ def test_a_symlink_object_is_tampered_and_not_adopted(bruto: Path) -> None:
     with pytest.raises(DepositConflict):
         dep.store(raw, f"{SOURCE}/w.csv", sha(content))
     assert os.path.islink(objeto)
+
+
+def test_read_only_audit_writes_nothing(bruto: Path) -> None:
+    content = b"conteudo"
+    dep, objeto = stored_object(bruto, content)
+    registro = registro_of(objeto)
+    os.chmod(objeto, 0o644)
+    registro.unlink()
+    result = dep.audit(SOURCE, {sha(content): len(content)}, repair=False)
+    assert result.clean
+    assert stat.S_IMODE(os.stat(objeto).st_mode) == 0o644
+    assert not registro.exists()
+    dep.audit(SOURCE, {sha(content): len(content)})
+    assert stat.S_IMODE(os.stat(objeto).st_mode) == 0o444
+    assert registro.exists()

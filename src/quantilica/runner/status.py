@@ -3,8 +3,9 @@
 O ``status`` do executável instalado é uma casca: ele reexecuta o ``quantilica`` da
 geração em uso (``--sem-geracao`` lá dentro) e repassa a saída. Só a geração abre o
 ledger, porque só ela conhece o esquema do banco que grava; sem geração, o retrato sai
-completo menos a seção do ledger e a do build. Nada aqui grava no banco, nas travas ou
-no estado das rodadas.
+completo menos a seção do ledger e a do build. Nada aqui grava nas pastas, nas travas
+nem no estado das rodadas, e a auditoria só lê. A única escrita é a de abrir o ledger
+embutido, que garante o esquema atual do banco e a chave local.
 
 O módulo é leve: o ledger é carregado por nome, dentro da função que o abre, para que
 o ``--help`` da CLI e o ``status`` sem geração não importem o servidor embutido.
@@ -29,7 +30,7 @@ from typing import Any, cast
 
 from quantilica.runner.build import load_build_state, load_rebuild_request
 from quantilica.runner.config import RunnerConfig
-from quantilica.runner.deposit import Deposit, Recurso
+from quantilica.runner.deposit import Deposit, DepositError, Recurso
 from quantilica.runner.disk import free_bytes
 from quantilica.runner.generations.current import GenerationError, resolve_current
 from quantilica.runner.locks import is_same_process
@@ -302,7 +303,7 @@ def _known_sizes(deposit: Deposit, items: Sequence[Any]) -> dict[str, int]:
         if size is None:
             try:
                 size = os.stat(deposit.object_path(item.path, item.sha256)).st_size
-            except OSError:
+            except (OSError, DepositError):
                 size = 0
         known[item.sha256] = size
     return known
@@ -312,7 +313,7 @@ def _audit_source(
     cfg: RunnerConfig, folders: Folders, source: str, items: Sequence[Any]
 ) -> dict[str, Any]:
     deposit = Deposit(folders.bruto, cast(Recurso, cfg.dados.recurso_deposito))
-    result = deposit.audit(source, _known_sizes(deposit, items))
+    result = deposit.audit(source, _known_sizes(deposit, items), repair=False)
     return {
         "objetos": result.objects,
         "bytes": result.bytes,

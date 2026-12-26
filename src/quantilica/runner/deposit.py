@@ -455,8 +455,12 @@ class Deposit:
         ledger_sha: str,
         *,
         deep: bool = False,
+        repair: bool = True,
     ) -> Verification:
-        """Confere o objeto contra o registro local e o que o ledger diz."""
+        """Confere o objeto contra o registro local e o que o ledger diz.
+
+        Com ``repair`` falso nada é gravado: nem o modo do objeto nem o registro.
+        """
         try:
             info = os.lstat(objeto)
         except FileNotFoundError:
@@ -467,7 +471,8 @@ class Deposit:
             )
         mode_fixed = False
         if stat.S_IMODE(info.st_mode) & _WRITE_BITS:
-            _drop_write(objeto)
+            if repair:
+                _drop_write(objeto)
             mode_fixed = True
         record = _read_registro(registro)
         needs_hash = deep or mode_fixed or record is None
@@ -493,6 +498,10 @@ class Deposit:
                 found=found,
                 rehashed=True,
                 mode_fixed=mode_fixed,
+            )
+        if not repair:
+            return Verification(
+                "ok", objeto, expected=ledger_sha, rehashed=True, mode_fixed=mode_fixed
             )
         after = os.stat(objeto)
         base = dict(record) if record is not None else {}
@@ -528,14 +537,21 @@ class Deposit:
                 continue
             yield root / name
 
-    def audit(self, source: str, known: Mapping[str, int]) -> AuditResult:
-        """Confere o conteúdo de todos os objetos; ``known`` é ``sha256 -> tamanho``."""
+    def audit(
+        self, source: str, known: Mapping[str, int], *, repair: bool = True
+    ) -> AuditResult:
+        """Confere o conteúdo de todos os objetos; ``known`` é ``sha256 -> tamanho``.
+
+        Com ``repair`` falso a auditoria só lê.
+        """
         objects = ok = orphans = orphan_bytes = total = fixed = 0
         tampered: list[Verification] = []
         for objeto in self.objects_of(source):
             sha = objeto.name[:64]
             size = known.get(sha)
-            result = self.verify(objeto, registro_of(objeto), size, sha, deep=True)
+            result = self.verify(
+                objeto, registro_of(objeto), size, sha, deep=True, repair=repair
+            )
             objects += 1
             fixed += result.mode_fixed
             if result.status == "ok":

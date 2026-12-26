@@ -27,7 +27,7 @@ from quantilica.core.ledger_contract import DEFAULT_LIMITS, Limits
 from . import auth, db
 from .auth import Caller, Route
 from .clock import Clock, SystemClock
-from .entry import Request, Response
+from .entry import Request, Response, payload_too_large
 from .errors import PROBLEM_MEDIA_TYPE, LedgerProblem
 
 log = logging.getLogger(__name__)
@@ -245,6 +245,16 @@ class LedgerServer:
             problem = db.translate_error(exc)
             return self._problem(problem, path)
         return self._render(response)
+
+    @property
+    def max_body_bytes(self) -> int:
+        """Maior corpo aceito (o adaptador de rede recusa antes de ler)."""
+        return self.limits.batch_max_payload_bytes
+
+    def reject_oversize(self, target: str) -> tuple[int, dict[str, str], bytes]:
+        """O 413 de corpo grande demais, para quem o recusa sem ler o corpo."""
+        problem = payload_too_large(self.max_body_bytes, "o pedido")
+        return self._problem(problem, unquote(urlsplit(target).path))
 
     def _serve(
         self,

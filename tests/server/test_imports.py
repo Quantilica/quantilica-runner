@@ -20,7 +20,12 @@ ALWAYS_FORBIDDEN = {"sqlalchemy", "fastapi", "quantilica_portal", "workers"}
 #: Único módulo que fala com ``httpx2``.
 HTTPX_MODULES = {"ledger/transport.py"}
 #: Só biblioteca padrão (mais os irmãos do próprio pacote).
-STDLIB_ONLY = {"ledger/errors.py", "ledger/clock.py", "ledger/schema.py"}
+STDLIB_ONLY = {
+    "ledger/errors.py",
+    "ledger/clock.py",
+    "ledger/schema.py",
+    "ledger/wsgi.py",
+}
 #: Dependência de ``quantilica`` permitida aos demais módulos.
 CORE_ALLOWED = ("quantilica.core.ledger", "quantilica.core.ledger_contract")
 

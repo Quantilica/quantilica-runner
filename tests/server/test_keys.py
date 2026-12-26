@@ -390,3 +390,13 @@ def test_two_processes_ensure_local_key_together_20_times(tmp_path: Path) -> Non
             raw.close()
         assert rows == [(parsed[0], hash_secret(parsed[1]))]
         assert [p.name for p in Path(key_file).parent.iterdir()] == ["ledger.key"]
+
+
+def test_ensure_local_key_syncs_the_policy_flag(tmp_path: Path, keys: HostKeys) -> None:
+    key_file = tmp_path / "k" / "ledger.key"
+    ensure_local_key(keys, key_file, "host-local", policy=True)
+    assert keys.list()[0].policy is True
+    ensure_local_key(keys, key_file, "host-local", policy=False)
+    assert keys.list()[0].policy is False
+    ensure_local_key(keys, key_file, "host-local", policy=True)
+    assert keys.list()[0].policy is True

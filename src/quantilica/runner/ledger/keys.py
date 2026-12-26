@@ -271,7 +271,8 @@ class HostKeys:
         try:
             with db.write(conn):
                 row = conn.execute(
-                    "SELECT id, secret_hash, revoked_at FROM host_key WHERE name = ?",
+                    "SELECT id, secret_hash, revoked_at, policy FROM host_key"
+                    " WHERE name = ?",
                     (name,),
                 ).fetchone()
                 if row is None:
@@ -295,6 +296,11 @@ class HostKeys:
                     raise HostKeyError(
                         f"Já existe uma chave ativa '{name}' com outro segredo que o "
                         "do arquivo; faça a rotação explícita."
+                    )
+                if bool(row[3]) != policy:
+                    conn.execute(
+                        "UPDATE host_key SET policy = ? WHERE id = ?",
+                        (int(policy), row[0]),
                     )
                 if (
                     _sources(conn, row[0], "collect", active_only=True) != collect

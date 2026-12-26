@@ -233,6 +233,9 @@ def test_published_measurements() -> None:
     assert costs["rfb-cnpj"].tempo_reconstrucao == 942 * 60
     assert costs["rfb-cnpj"].parametros == "conversão, 4 workers, 10 GB"
     assert costs["datasus"].tempo_reconstrucao is None
+    # bateu no teto da unidade: o teto não é o pico medido
+    assert costs["datasus"].memoria_pico_gb is None
+    assert not costs["datasus"].measured
     assert costs["pdet"].bruto_gb is None
 
 

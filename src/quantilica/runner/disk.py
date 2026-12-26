@@ -197,6 +197,8 @@ class DiskWatchdog:
         self._frozen: set[int] = set()
         self._paused: dict[int, Deadline] = {}
         self._since: float | None = None
+        #: Tempo já passado congelado em pausas encerradas: a cota é a soma delas.
+        self._paused_total = 0.0
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self.aborted_by_disk = False
@@ -228,6 +230,8 @@ class DiskWatchdog:
         for deadline in self._paused.values():
             deadline.retomar()
         self._paused.clear()
+        if self._since is not None:
+            self._paused_total += self._clock() - self._since
         self._since = None
 
     def release(self) -> None:
@@ -255,7 +259,8 @@ class DiskWatchdog:
                 if free >= lim.retomada:
                     self._resume()
                     return
-                if self._clock() - self._since >= lim.pausa_max:
+                spent = self._paused_total + self._clock() - self._since
+                if spent >= lim.pausa_max:
                     self._resume()
                     self.aborted_by_disk = True
                     self.abort.set()
@@ -263,6 +268,10 @@ class DiskWatchdog:
             elif free >= lim.aviso:
                 return
             else:
+                if self._paused_total >= lim.pausa_max:
+                    self.aborted_by_disk = True
+                    self.abort.set()
+                    return
                 self._since = self._clock()
             for step in self.tracker.active():
                 if step.pausable:

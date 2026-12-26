@@ -17,7 +17,6 @@ from quantilica.runner import units
 from quantilica.runner.config import ConfigError, RunnerConfig, parse_config
 from quantilica.runner.failure import build_systemd_run_argv
 from quantilica.runner.units import (
-    DISK_WAIT_SECONDS,
     END_MARGIN_SECONDS,
     HEADER,
     STREAM_DRAIN_SECONDS,
@@ -349,18 +348,16 @@ def test_timeout_start_sum_matches_constants(tmp_path: Path) -> None:
     )
     heavy = cfg.limites.espera["heavy-io"] + 6 * 3600
     light = cfg.limites.espera["network-light"] + 2 * 3600
-    extra = DISK_WAIT_SECONDS + STREAM_DRAIN_SECONDS + END_MARGIN_SECONDS
+    extra = 2 * 3600 + STREAM_DRAIN_SECONDS + END_MARGIN_SECONDS
     assert timeout_start_seconds(cfg, cfg.fontes["pdet"]) == heavy + extra
     assert timeout_start_seconds(cfg, cfg.fontes["rtn"]) == light + extra
-    # os números do levantamento: T + 27600 no pool pesado e T + 13200 no leve
-    assert extra == 3600 + 600 + 1800 == 6000
-    assert heavy + extra == 6 * 3600 + 21600 + 6000
-    assert light + extra == 2 * 3600 + 7200 + 6000
+    assert extra == 7200 + 600 + 1800 == 9600
+    assert heavy + extra == 6 * 3600 + 21600 + 9600
+    assert light + extra == 2 * 3600 + 7200 + 9600
 
 
 def test_constants_have_expected_values() -> None:
     assert STREAM_DRAIN_SECONDS == 600
-    assert DISK_WAIT_SECONDS == 3600
     assert END_MARGIN_SECONDS == 1800
 
 
@@ -373,7 +370,7 @@ def test_timeout_start_adds_conversion_wait_and_build_timeout(tmp_path: Path) ->
     source = cfg.fontes["rtn"]
     base = (
         cfg.limites.espera["network-light"]
-        + DISK_WAIT_SECONDS
+        + 2 * cfg.limites.disco_pausa_max
         + 3600
         + STREAM_DRAIN_SECONDS
         + END_MARGIN_SECONDS
@@ -382,7 +379,7 @@ def test_timeout_start_adds_conversion_wait_and_build_timeout(tmp_path: Path) ->
         base + cfg.limites.espera["cpu-analysis"] + 5 * 3600
     )
     props = unit_properties(cfg, "rtn", meminfo=meminfo())
-    assert props["TimeoutStartSec"] == str(int(base + 21600 + 18000))
+    assert props["TimeoutStartSec"] == str(int(base + cfg.limites.espera["cpu-analysis"] + 18000))
 
 
 def test_converter_only_source_does_not_wait_for_collection(tmp_path: Path) -> None:
@@ -656,3 +653,17 @@ def test_systemd_analyze_verify_accepts_generated_units(tmp_path: Path) -> None:
         cwd=tmp_path,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_timeout_start_follows_the_configured_disk_pause(tmp_path: Path) -> None:
+    def total(pause: str) -> int:
+        cfg = make_cfg(
+            tmp_path,
+            limites={"timeout": "6h", "disco_pausa_max": pause},
+            fontes={"rtn": {"papel": ["coletar"], "pool": "network-light"}},
+        )
+        seconds = timeout_start_seconds(cfg, cfg.fontes["rtn"])
+        assert seconds is not None
+        return seconds
+
+    assert total("3h") - total("1h") == 2 * 2 * 3600

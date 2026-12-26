@@ -34,8 +34,6 @@ TEMPLATE = "quantilica-runner@.service"
 README = "LEIAME-unidades.txt"
 LIMITS_FILE = "limites.conf"
 
-#: Espera por disco livre na largada, em segundos.
-DISK_WAIT_SECONDS = 3600
 #: Prazo para esvaziar o stream do ingest depois do sync, em segundos.
 STREAM_DRAIN_SECONDS = 600
 #: Margem para o fim da rodada (resumo, histórico, soltar travas), em segundos.
@@ -189,7 +187,8 @@ def timeout_start_seconds(cfg: RunnerConfig, source: SourceConfig) -> int | None
     """``TimeoutStartSec`` em segundos, ou ``None`` para ``infinity``.
 
     Soma tudo o que a rodada pode esperar: fila do slot de coleta, espera por disco,
-    o ``timeout`` da fonte, a drenagem do stream e a margem do fim; para a fonte que
+    o ``timeout`` da fonte (mais o dobro de ``disco_pausa_max``: a espera da largada
+    e a cota de pausas do vigia durante a coleta), a drenagem do stream e a margem do fim; para a fonte que
     converte, também a fila do slot de conversão e o ``timeout_build``. Qualquer
     parcela sem limite torna a soma infinita.
     """
@@ -200,7 +199,7 @@ def timeout_start_seconds(cfg: RunnerConfig, source: SourceConfig) -> int | None
             return None
         total += (
             cfg.limites.espera[_pool_of(source)]
-            + DISK_WAIT_SECONDS
+            + 2 * cfg.limites.disco_pausa_max
             + timeout
             + STREAM_DRAIN_SECONDS
         )

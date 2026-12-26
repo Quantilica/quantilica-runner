@@ -456,3 +456,30 @@ def test_watchdog_thread_starts_and_stop_resumes(tmp_path: Path) -> None:
     finally:
         kill_quietly(child.pid)
         child.wait()
+
+
+def test_watchdog_aborts_when_intermittent_pauses_spend_the_quota(
+    tmp_path: Path,
+) -> None:
+    clock = FakeClock()
+    tracker = StepTracker()
+    tracker.add(ActiveStep(5, "coleta", True, Deadline(1000, clock)))
+    abort = threading.Event()
+    wd = DiskWatchdog(
+        tmp_path,
+        tracker,
+        DiskLimits(pausa_max=120.0),
+        abort=abort,
+        free_fn=FakeDf(1 * GB, 30 * GB, 1 * GB, 30 * GB, 1 * GB),
+        clock=clock,
+        kill=lambda pid, sig: None,
+        list_descendants=lambda pid: [],
+    )
+    for _ in range(2):  # cada pausa gasta 100 s: nenhuma passa de 120 sozinha
+        wd.tick()
+        clock.now += 100
+        wd.tick()  # o disco volta e a árvore é retomada
+        assert not abort.is_set()
+    wd.tick()  # a terceira pausa já começa com a cota gasta
+    assert abort.is_set()
+    assert wd.aborted_by_disk

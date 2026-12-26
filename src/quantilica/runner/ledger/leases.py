@@ -82,17 +82,26 @@ def _name_from_path(request: Request) -> str:
     return name
 
 
+def _deferred_name(request: Request) -> tuple[str, entry.NulProblem | None]:
+    """O nome do caminho e, à parte, o erro de NUL (para levantá-lo depois)."""
+    try:
+        return _name_from_path(request), None
+    except entry.NulProblem as problem:
+        return "", problem
+
+
 def acquire(conn: sqlite3.Connection, caller: Caller, request: Request) -> Response:
     """``POST leases``: adquire ou renova; 409 se está com outro dono."""
     body = entry.parse_object(
         entry.read_body(request, "POST /ingest/leases"), LeaseAcquire
     )
-    auth.authorize(caller, Route.LEASE_ACQUIRE, RequestFacts(lease_name=body.name))
     seconds = _seconds(body.ttl_seconds, request)
     details = (
         None if body.details is None else json.dumps(body.details, ensure_ascii=False)
     )
     with db.write(conn):
+        caller = auth.recheck(conn, caller)
+        auth.authorize(caller, Route.LEASE_ACQUIRE, RequestFacts(lease_name=body.name))
         now = request.clock.now()
         now_db = to_db(now)
         expires_db = to_db(now + timedelta(seconds=seconds))
@@ -140,13 +149,17 @@ def acquire(conn: sqlite3.Connection, caller: Caller, request: Request) -> Respo
 
 def renew(conn: sqlite3.Connection, caller: Caller, request: Request) -> Response:
     """``PUT leases/{name}``: renova a concessão do dono (404 e 409)."""
-    name = _name_from_path(request)
+    # Como no portal, o NUL do nome vem depois da validação do corpo.
+    name, pending = _deferred_name(request)
     body = entry.parse_object(
         entry.read_body(request, "PUT /ingest/leases"), LeaseRenew
     )
-    auth.authorize(caller, Route.LEASE_RENEW, RequestFacts(lease_name=name))
+    if pending is not None:
+        raise pending
     seconds = _seconds(body.ttl_seconds, request)
     with db.write(conn):
+        caller = auth.recheck(conn, caller)
+        auth.authorize(caller, Route.LEASE_RENEW, RequestFacts(lease_name=name))
         now = request.clock.now()
         updated = conn.execute(
             "UPDATE lease SET renewed_at = ?, expires_at = ?"
@@ -174,10 +187,19 @@ def renew(conn: sqlite3.Connection, caller: Caller, request: Request) -> Respons
 
 def release(conn: sqlite3.Connection, caller: Caller, request: Request) -> Response:
     """``DELETE leases/{name}?holder=``: solta; idempotente."""
-    name = _name_from_path(request)
-    holder = entry.parse_params(LeaseReleaseQuery, request.query).holder
-    auth.authorize(caller, Route.LEASE_RELEASE, RequestFacts(lease_name=name))
+    # Como no portal: a query é validada antes; o NUL do nome vem antes o do holder.
+    name, pending = _deferred_name(request)
+    try:
+        holder = entry.parse_params(LeaseReleaseQuery, request.query).holder
+    except entry.NulProblem:
+        if pending is not None:
+            raise pending from None
+        raise
+    if pending is not None:
+        raise pending
     with db.write(conn):
+        caller = auth.recheck(conn, caller)
+        auth.authorize(caller, Route.LEASE_RELEASE, RequestFacts(lease_name=name))
         now_db = to_db(request.clock.now())
         removed = conn.execute(
             "DELETE FROM lease WHERE name = ? AND holder = ? AND key_id = ?"

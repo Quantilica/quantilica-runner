@@ -22,7 +22,7 @@ from .keys import hash_secret, parse_key
 #: Hash de mentira: um id desconhecido compara contra ele, para a resposta e o
 #: tempo não revelarem se o id existe.
 _DUMMY_HASH = hash_secret("chave-inexistente")
-_FORBIDDEN_DETAIL = "Credencial inválida."
+_FORBIDDEN_DETAIL = "Chave de API administrativa inválida."
 
 
 def unauthorized() -> LedgerProblem:
@@ -30,8 +30,8 @@ def unauthorized() -> LedgerProblem:
     return LedgerProblem(
         401,
         type="unauthorized",
-        title="Não autenticado",
-        detail="Envie a chave em 'Authorization: Bearer <chave>'.",
+        title="Não autorizado",
+        detail="Header de autorização ausente.",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
@@ -48,9 +48,11 @@ def not_configured() -> LedgerProblem:
     return LedgerProblem(
         503,
         type="admin-api-not-configured",
-        title="API administrativa não configurada",
-        detail="Nenhuma chave de host está cadastrada neste ledger.",
-        headers={"Retry-After": "30"},
+        title="API administrativa indisponível",
+        detail=(
+            "Rotas administrativas da API estão desabilitadas: "
+            "chave de administração não configurada."
+        ),
     )
 
 
@@ -109,17 +111,40 @@ def authenticate(conn: sqlite3.Connection, headers: Mapping[str, str]) -> Caller
     matches = hmac.compare_digest(hash_secret(secret), stored)
     if parsed is None or row is None or not matches or row[4] is not None:
         raise forbidden()
+    return _load_caller(conn, row[0], row[1], bool(row[3]))
+
+
+def _load_caller(
+    conn: sqlite3.Connection, key_id: str, name: str, policy: bool
+) -> Caller:
     sources = conn.execute(
         "SELECT source_id, role FROM host_key_source WHERE key_id = ? AND active = 1",
         (key_id,),
     ).fetchall()
     return Caller(
-        key_id=row[0],
-        name=row[1],
-        policy=bool(row[3]),
+        key_id=key_id,
+        name=name,
+        policy=policy,
         collect=frozenset(s for s, role in sources if role == "collect"),
         convert=frozenset(s for s, role in sources if role == "convert"),
     )
+
+
+def recheck(conn: sqlite3.Connection, caller: Caller) -> Caller:
+    """Reconfere a chave dentro da transação de escrita, já com a trava.
+
+    A autenticação leu a chave antes do ``BEGIN IMMEDIATE``; quem esperou a trava
+    pode ter visto a chave revogada ou as listas trocadas nesse intervalo. Toda
+    rota de escrita chama isto como primeira coisa da transação e autoriza com o
+    ``Caller`` devolvido. Chave revogada ou sumida dá o mesmo 403 da autenticação.
+    """
+    row = conn.execute(
+        "SELECT name, policy, revoked_at FROM host_key WHERE id = ?",
+        (caller.key_id,),
+    ).fetchone()
+    if row is None or row[2] is not None:
+        raise forbidden()
+    return _load_caller(conn, caller.key_id, row[0], bool(row[1]))
 
 
 class Route(IntEnum):
@@ -152,10 +177,10 @@ class Route(IntEnum):
     RUN_GET = 25
 
 
-#: Rotas de política que exigem ``policy`` na chave (a 16 está na lista da tabela).
+#: Rotas de política que exigem ``policy`` na chave. As leituras (16 e 21) são
+#: abertas a qualquer chave válida.
 POLICY_ROUTES = frozenset(
     {
-        Route.EXCLUSIONS_LIST,
         Route.EXCLUSION_SHA_PUT,
         Route.EXCLUSION_SHA_DELETE,
         Route.EXCLUSION_PATH_PUT,

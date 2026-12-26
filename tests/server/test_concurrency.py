@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import json
 import multiprocessing
 import sqlite3
+import threading
+import time
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from support.api import Api
 from support.server_workers import contend
 
 from quantilica.runner.ledger import dispatch
+from quantilica.runner.ledger.auth import Caller
+from quantilica.runner.ledger.clock import to_db
 from quantilica.runner.ledger.dispatch import LedgerServer
+from quantilica.runner.ledger.entry import Request, Response
 from quantilica.runner.ledger.keys import HostKeys
 
 ROUNDS = 15
@@ -52,6 +60,7 @@ def test_lock_exhausted_returns_503(
     )
     assert resp.status == 503
     assert resp.problem_type == "service-unavailable"
+    assert resp.json["title"] == "Banco ocupado"
     assert resp.headers["Retry-After"] == "2"
     assert "nada foi gravado" in resp.json["detail"]
 
@@ -122,8 +131,9 @@ def test_environment_errors_map_to_503(
 def test_integrity_error_inside_a_route_is_500_without_the_text(
     db_path: str, key_a: str
 ) -> None:
-    def broken(conn: sqlite3.Connection, caller, request):  # noqa: ANN001, ANN202
+    def broken(conn: sqlite3.Connection, caller: Caller, request: Request) -> Response:
         conn.execute("INSERT INTO fetch_run (run_uid) VALUES ('curto')")
+        return Response()
 
     api = Api(
         LedgerServer(
@@ -134,6 +144,10 @@ def test_integrity_error_inside_a_route_is_500_without_the_text(
     resp = api.get("/quebra")
     assert resp.status == 500
     assert resp.problem_type == "internal-error"
+    assert resp.json["title"] == "Erro interno do servidor"
+    assert resp.json["detail"] == (
+        "Ocorreu um erro inesperado. Tente novamente mais tarde."
+    )
     assert "fetch_run" not in resp.raw.decode()
 
 
@@ -167,3 +181,103 @@ def test_two_processes_open_runs_and_race_for_leases(db_path: str) -> None:
     conn = sqlite3.connect(db_path)
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     conn.close()
+
+
+# --- chave reconferida depois da espera pela trava ---------------------------------
+
+
+def _revoke_like_host_keys(conn: sqlite3.Connection) -> None:
+    conn.execute("UPDATE host_key_source SET active = 0")
+    conn.execute(
+        "UPDATE host_key SET revoked_at = ?", (to_db(datetime(2026, 1, 1, tzinfo=UTC)),)
+    )
+
+
+def _drop_sources(conn: sqlite3.Connection) -> None:
+    conn.execute("UPDATE host_key_source SET active = 0 WHERE role = 'collect'")
+
+
+def _wait_for_the_lock(
+    server: LedgerServer,
+    call: tuple[str, str, str, dict[str, Any]],
+    holder: sqlite3.Connection,
+    change,
+) -> tuple[int, dict[str, Any]]:
+    """Pedido preso na trava; a chave muda e a trava é solta; devolve a resposta."""
+    result: list[tuple[int, dict[str, Any]]] = []
+    method, path, key, body = call
+    headers = {"Authorization": f"Bearer {key}"}
+
+    def run() -> None:
+        status, _, raw = server.handle(method, path, headers, json.dumps(body).encode())
+        result.append((status, json.loads(raw)))
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    time.sleep(0.4)
+    assert not result, "o pedido devia estar esperando a trava"
+    change(holder)
+    holder.execute("COMMIT")
+    thread.join(10)
+    return result[0]
+
+
+_ROUTES = {
+    "acquire": ("POST", "/leases", {"name": "ingest:stream:fonte-a", "holder": "h"}),
+    "renew": ("PUT", "/leases/ingest:stream:fonte-a", {"holder": "h"}),
+    "release": ("DELETE", "/leases/ingest:stream:fonte-a?holder=h", {}),
+    "open_run": ("POST", "/runs", {"fetcher": "f", "command": "c"}),
+}
+
+
+@pytest.mark.parametrize("route", sorted(_ROUTES))
+@pytest.mark.parametrize("change", [_revoke_like_host_keys, _drop_sources])
+def test_write_waiting_for_the_lock_rechecks_the_key(
+    db_path: str,
+    key_a: str,
+    holder: sqlite3.Connection,
+    route: str,
+    change,  # noqa: ANN001
+) -> None:
+    if route == "open_run" and change is _drop_sources:
+        pytest.skip("abrir execução não depende das listas")
+    method, path, body = _ROUTES[route]
+    body = dict(body)
+    if route == "open_run":
+        body["run_uid"] = str(uuid.uuid4())
+    call = (method, "/api/v2/admin/ingest" + path, key_a, body)
+    server = LedgerServer(db_path)
+    holder.execute("ROLLBACK")
+    holder.execute("BEGIN IMMEDIATE")
+    status, problem = _wait_for_the_lock(server, call, holder, change)
+    assert status == 403
+    assert problem["type"].endswith("forbidden")
+    assert _count(db_path, "lease") == 0
+    assert _count(db_path, "fetch_run") == 0
+
+
+def test_close_run_waiting_for_the_lock_rechecks_the_key(
+    db_path: str, key_a: str, holder: sqlite3.Connection
+) -> None:
+    server = LedgerServer(db_path)
+    holder.execute("ROLLBACK")
+    uid = str(uuid.uuid4())
+    api = Api(server, key_a)
+    assert (
+        api.post("/runs", {"run_uid": uid, "fetcher": "f", "command": "c"}).status
+        == 201
+    )
+    holder.execute("BEGIN IMMEDIATE")
+    call = (
+        "PATCH",
+        f"/api/v2/admin/ingest/runs/{uid}",
+        key_a,
+        {"status": "success"},
+    )
+    status, _ = _wait_for_the_lock(server, call, holder, _revoke_like_host_keys)
+    assert status == 403
+    check = sqlite3.connect(db_path)
+    try:
+        assert check.execute("SELECT status FROM fetch_run").fetchone()[0] == "running"
+    finally:
+        check.close()

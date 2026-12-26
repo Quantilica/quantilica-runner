@@ -96,6 +96,7 @@ def open_run(conn: sqlite3.Connection, caller: Caller, request: Request) -> Resp
     body = entry.parse_object(entry.read_body(request, "POST /ingest/runs"), RunIn)
     run_uid = str(body.run_uid)
     with db.write(conn):
+        caller = auth.recheck(conn, caller)
         now = request.clock.now()
         started = body.started_at or now
         started_db = to_db(started)
@@ -158,6 +159,7 @@ def close_run(conn: sqlite3.Connection, caller: Caller, request: Request) -> Res
     body = entry.parse_object(entry.read_body(request, "PATCH /ingest/runs"), RunClose)
     denied: LedgerProblem | None = None
     with db.write(conn):
+        caller = auth.recheck(conn, caller)
         now = request.clock.now()
         row = _find(conn, run_uid)
         if row is None:

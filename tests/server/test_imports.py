@@ -29,7 +29,11 @@ STDLIB_ONLY = {
     "ledger/wsgi.py",
 }
 #: Dependência de ``quantilica`` permitida aos demais módulos.
-CORE_ALLOWED = ("quantilica.core.ledger", "quantilica.core.ledger_contract")
+CORE_ALLOWED = (
+    "quantilica.core.ledger",
+    "quantilica.core.ledger_contract",
+    "quantilica.core.lake",
+)
 
 
 def _imports(tree: ast.AST) -> list[tuple[int, str, int]]:

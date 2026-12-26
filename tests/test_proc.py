@@ -20,6 +20,8 @@ from quantilica.runner.proc import (
     StepTracker,
     descendants,
     run_step,
+    start_step,
+    start_time,
 )
 
 PY = sys.executable
@@ -226,13 +228,14 @@ def test_run_step_deadline_gives_124_and_stops_the_group(tmp_path: Path) -> None
         f"open({str(pidfile)!r}, 'w').write(str(c.pid))\n"
         "c.wait()\n"
     )
+    clock = FakeClock()
     result: list = []
     thread = threading.Thread(
         target=lambda: result.append(
             run_step(
                 [PY, "-c", code],
                 name="prazo",
-                deadline=Deadline(1.5),
+                deadline=Deadline(1.5, clock),
                 grace_seconds=20,
             )
         )
@@ -240,6 +243,7 @@ def test_run_step_deadline_gives_124_and_stops_the_group(tmp_path: Path) -> None
     thread.start()
     child = read_pid(pidfile)
     try:
+        clock.now += 100  # o prazo estoura só depois de o filho existir
         thread.join(timeout=60)
         assert not thread.is_alive()
         out = result[0]
@@ -318,6 +322,7 @@ def test_graceful_group_signals_the_whole_group(tmp_path: Path) -> None:
 def test_graceful_leader_sends_term_only_to_the_leader(tmp_path: Path) -> None:
     pidfile = tmp_path / "pid"
     verdict = tmp_path / "veredito"
+    ready = tmp_path / "pronto"
     code = (
         "import os, signal, subprocess, sys, time\n"
         "c = subprocess.Popen(['sleep', '60'])\n"
@@ -332,6 +337,7 @@ def test_graceful_leader_sends_term_only_to_the_leader(tmp_path: Path) -> None:
         f"    open({str(verdict)!r}, 'w').write(ok)\n"
         "    sys.exit(0)\n"
         "signal.signal(signal.SIGTERM, on_term)\n"
+        f"open({str(ready)!r}, 'w').write('1')\n"
         "while True:\n"
         "    time.sleep(0.1)\n"
     )
@@ -351,7 +357,7 @@ def test_graceful_leader_sends_term_only_to_the_leader(tmp_path: Path) -> None:
     thread.start()
     child = read_pid(pidfile)
     try:
-        time.sleep(0.5)  # o filho de Python precisa ter instalado o handler
+        assert wait_for(ready.exists)  # o handler já está instalado
         event.set()
         thread.join(timeout=90)
         assert not thread.is_alive()
@@ -365,9 +371,11 @@ def test_graceful_leader_sends_term_only_to_the_leader(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("mode", ["group", "leader"])
 def test_term_ignored_escalates_to_kill_after_grace(tmp_path: Path, mode: str) -> None:
+    ready = tmp_path / "pronto"
     code = (
         "import signal, time\n"
         "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+        f"open({str(ready)!r}, 'w').write('1')\n"
         "while True:\n"
         "    time.sleep(0.1)\n"
     )
@@ -385,7 +393,7 @@ def test_term_ignored_escalates_to_kill_after_grace(tmp_path: Path, mode: str) -
         )
     )
     thread.start()
-    time.sleep(1.0)
+    assert wait_for(ready.exists)  # o SIG_IGN já está instalado
     event.set()
     thread.join(timeout=60)
     assert not thread.is_alive()
@@ -419,3 +427,162 @@ def test_tracker_lists_the_running_step(tmp_path: Path) -> None:
         thread.join(timeout=60)
     assert tracker.active() == []
     assert not thread.is_alive()
+
+
+# ------------------------------------------- descendente em sessão própria
+
+
+@pytest.mark.parametrize("mode", ["group", "leader"])
+@pytest.mark.parametrize("reason", ["prazo", "sinal"])
+def test_termination_also_kills_a_descendant_in_its_own_session(
+    tmp_path: Path, mode: str, reason: str
+) -> None:
+    pidfile = tmp_path / "pid"
+    code = (
+        "import subprocess, sys, time\n"
+        "c = subprocess.Popen(\n"
+        "    [sys.executable, '-c', 'import time; time.sleep(300)'],\n"
+        "    start_new_session=True,\n"
+        ")\n"
+        f"open({str(pidfile)!r}, 'w').write(str(c.pid))\n"
+        "time.sleep(300)\n"
+    )
+    clock = FakeClock()
+    event = threading.Event()
+    result: list = []
+    thread = threading.Thread(
+        target=lambda: result.append(
+            run_step(
+                [PY, "-c", code],
+                name="neto",
+                graceful=mode,  # type: ignore[arg-type]
+                grace_seconds=20,
+                deadline=Deadline(3.0, clock),
+                interrupted=event,
+            )
+        )
+    )
+    thread.start()
+    grandchild = read_pid(pidfile)
+    try:
+        assert alive(grandchild)
+        if reason == "prazo":
+            clock.now += 100
+        else:
+            event.set()
+        thread.join(timeout=60)
+        assert not thread.is_alive()
+        assert result[0].timed_out is (reason == "prazo")
+        assert wait_for(lambda: not alive(grandchild))
+    finally:
+        kill_quietly(grandchild)
+
+
+def test_start_time_tells_a_reused_pid_apart(tmp_path: Path) -> None:
+    folder = tmp_path / "7"
+    folder.mkdir()
+    fields = ["S", "1"] + ["0"] * 17 + ["12345"]
+    (folder / "stat").write_text("7 (a b) " + " ".join(fields) + " 0\n")
+    assert start_time(7, tmp_path) == 12345
+    assert start_time(8, tmp_path) is None
+    assert start_time(os.getpid()) is not None
+
+
+# ------------------------------------------------------------ SIGCHLD ignorado
+
+
+def test_step_reaped_by_the_kernel_is_not_reported_as_success(
+    tmp_path: Path,
+) -> None:
+    previous = signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+    try:
+        out = run_step(["false"], name="falha", poll=0.05)
+    finally:
+        signal.signal(signal.SIGCHLD, previous)
+    assert out.exit_code != 0
+    assert out.error is not None
+
+
+# ------------------------------------------------------------------ start_step
+
+
+def test_start_step_runs_in_background_and_waits(tmp_path: Path) -> None:
+    flag = tmp_path / "parar"
+    log = tmp_path / "passo.log"
+    tracker = StepTracker()
+    code = (
+        "import os, time\n"
+        "print('de pe')\n"
+        "while not os.path.exists(os.environ['PARAR']):\n"
+        "    time.sleep(0.05)\n"
+    )
+    handle = start_step(
+        [PY, "-c", code],
+        name="fundo",
+        env_extra={"PARAR": str(flag)},
+        pausable=False,
+        tracker=tracker,
+        log_path=log,
+        poll=0.05,
+    )
+    try:
+        assert handle.pid is not None
+        assert handle.pgid == os.getpgid(handle.pid)
+        assert handle.pgid != os.getpgrp()
+        assert [s.pid for s in tracker.active()] == [handle.pid]
+        assert not tracker.active()[0].pausable
+        assert handle.wait(0.3) is None
+        assert handle.outcome is None
+        flag.write_text("x")
+        out = handle.wait(60)
+        assert out is not None and out.exit_code == 0
+        assert out.pid == handle.pid
+        assert handle.wait(0) is out
+        assert tracker.active() == []
+        assert "de pe" in log.read_text()
+    finally:
+        flag.write_text("x")
+        handle.terminate(1)
+
+
+def test_start_step_terminate_stops_the_group(tmp_path: Path) -> None:
+    tracker = StepTracker()
+    handle = start_step(
+        [PY, "-c", "import time; time.sleep(300)"],
+        name="longo",
+        tracker=tracker,
+        grace_seconds=20,
+        poll=0.05,
+    )
+    out = handle.terminate()
+    assert out.signal == signal.SIGTERM
+    assert not out.timed_out
+    assert tracker.active() == []
+    assert handle.terminate() is out
+
+
+def test_start_step_honors_the_interrupt_mark(tmp_path: Path) -> None:
+    event = threading.Event()
+    handle = start_step(
+        [PY, "-c", "import time; time.sleep(300)"],
+        name="marca",
+        interrupted=event,
+        grace_seconds=20,
+        poll=0.05,
+    )
+    try:
+        assert handle.wait(0.2) is None
+        event.set()
+        out = handle.wait(60)
+        assert out is not None and out.interrupted
+        assert out.exit_code == 143
+    finally:
+        handle.terminate(1)
+
+
+def test_start_step_that_cannot_start_is_already_finished() -> None:
+    handle = start_step(["/nao/existe/programa"], name="sumiu")
+    assert handle.pid is None and handle.pgid is None
+    out = handle.wait(0)
+    assert out is not None and out.exit_code == 127
+    assert handle.terminate() is out

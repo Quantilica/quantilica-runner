@@ -141,6 +141,22 @@ def test_dump_round_trips(raw: dict[str, Any]) -> None:
     assert again == cfg
 
 
+def test_dump_round_trips_control_characters_in_text(tmp_path: Path) -> None:
+    import tomllib
+
+    nasty = 'a\rb\x01c\x7fd\te\bf\fg"h\\i\nj'
+    raw = {
+        "versao": 1,
+        "dados": {"pasta": str(tmp_path / "d")},
+        "fontes": {"x": {"papel": ["coletar"], "ambiente": {"FOO": nasty}}},
+    }
+    cfg = parse_config(raw)
+    assert cfg.fontes["x"].ambiente["FOO"] == nasty
+    again = parse_config(tomllib.loads(dump_config(cfg)))
+    assert again == cfg
+    assert again.fontes["x"].ambiente["FOO"] == nasty
+
+
 # --- versao, chave desconhecida ------------------------------------------------
 
 
@@ -721,3 +737,47 @@ def test_format_round_trip() -> None:
 
 def test_parse_on_calendar_normalizes_spaces() -> None:
     assert parse_on_calendar("  Mon   *-*-*  04:00 ") == "Mon *-*-* 04:00"
+
+
+# --- fonte desligada -----------------------------------------------------------
+
+
+def _off_source(tmp_path: Path, **extra: Any) -> dict[str, Any]:
+    return {
+        "versao": 1,
+        "dados": {"pasta": str(tmp_path / "d")},
+        "fontes": {"x": {"papel": ["coletar"], "ligada": False, **extra}},
+    }
+
+
+def test_disabled_source_needs_neither_a_known_name_nor_the_acceptance(
+    tmp_path: Path,
+) -> None:
+    cfg = parse_config(
+        _off_source(tmp_path), known_sources=(), restricted_sources=("x",)
+    )
+    assert cfg.fontes["x"].ligada is False
+    assert cfg.fontes["x"].aceite_restricao is False
+
+
+def test_enabled_source_still_needs_both(tmp_path: Path) -> None:
+    raw = _off_source(tmp_path)
+    raw["fontes"]["x"]["ligada"] = True
+    with pytest.raises(ConfigError, match="desconhecida"):
+        parse_config(raw, known_sources=())
+    with pytest.raises(ConfigError, match="aceite_restricao"):
+        parse_config(raw, known_sources=("x",), restricted_sources=("x",))
+
+
+def test_disabled_source_still_has_its_shape_validated(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="papel"):
+        parse_config(
+            {
+                "versao": 1,
+                "dados": {"pasta": str(tmp_path / "d")},
+                "fontes": {"x": {"papel": [], "ligada": False}},
+            },
+            known_sources=(),
+        )
+    with pytest.raises(ConfigError, match="aceite_restricao"):
+        parse_config(_off_source(tmp_path, aceite_restricao="sim"), known_sources=())

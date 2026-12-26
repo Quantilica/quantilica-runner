@@ -574,7 +574,8 @@ def _source(
         pacote = _text(data["pacote"], f"{where}.pacote")
         if not _PACKAGE_RE.match(pacote):
             raise _fail(f"{where}.pacote", f"nome de distribuição inválido {pacote!r}")
-    if known is not None and source_id not in known and pacote is None:
+    ligada = _bool(data["ligada"], f"{where}.ligada") if "ligada" in data else True
+    if ligada and known is not None and source_id not in known and pacote is None:
         close = difflib.get_close_matches(source_id, list(known), n=1)
         hint = f"; você quis dizer {close[0]!r}?" if close else ""
         raise _fail(f"[{where}]", f"fonte desconhecida e sem 'pacote'{hint}")
@@ -616,7 +617,7 @@ def _source(
         if "aceite_restricao" in data
         else False
     )
-    if source_id in restricted and not aceite:
+    if ligada and source_id in restricted and not aceite:
         raise _fail(
             f"{where}.aceite_restricao",
             "a fonte tem redistribuição restrita; declare aceite_restricao = true",
@@ -624,7 +625,7 @@ def _source(
     return SourceConfig(
         id=source_id,
         papel=tuple(papel),
-        ligada=_bool(data["ligada"], f"{where}.ligada") if "ligada" in data else True,
+        ligada=ligada,
         horario=horario,
         timeout_definido="timeout" in data,
         timeout=_duration(data["timeout"], f"{where}.timeout")
@@ -776,8 +777,26 @@ def _toml_value(value: Any) -> str:
             if value
             else "{ }"
         )
-    text = str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
-    return f'"{text}"'
+    return f'"{_escape_toml(str(value))}"'
+
+
+_TOML_ESCAPES = {
+    "\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t",
+    "\b": "\\b", "\f": "\\f",
+}  # fmt: skip
+
+
+def _escape_toml(text: str) -> str:
+    """Escapa o que um texto básico do TOML não aceita cru (controles inclusive)."""
+    out: list[str] = []
+    for char in text:
+        if char in _TOML_ESCAPES:
+            out.append(_TOML_ESCAPES[char])
+        elif ord(char) < 0x20 or ord(char) == 0x7F:
+            out.append(f"\\u{ord(char):04x}")
+        else:
+            out.append(char)
+    return "".join(out)
 
 
 def _toml_key(key: str) -> str:

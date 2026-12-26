@@ -260,6 +260,49 @@ def test_modified_source_only_follows_an_empty_source_modified_at(
     ) == [("2026-04-02T00:00:00.000000Z", "header")]
 
 
+def test_modified_source_is_not_filled_when_the_date_already_exists(
+    api: Api, db_path: str
+) -> None:
+    """Data já gravada e origem vazia: a cura NÃO preenche a origem (só acompanha
+    uma data que estava vazia)."""
+    _ok(api, _it(verified=True, source_modified_at="2026-04-02T00:00:00Z"))
+    [r] = _ok(
+        api,
+        _it(
+            verified=True,
+            source_modified_at="2026-04-09T00:00:00Z",
+            modified_source="list",
+            etag='"e"',
+        ),
+    )["results"]
+    assert r["healed"] is True
+    assert _rows(
+        db_path, "SELECT source_modified_at, modified_source FROM file_version"
+    ) == [("2026-04-02T00:00:00.000000Z", None)]
+
+
+def test_versions_are_written_in_path_sha_event_order(api: Api, db_path: str) -> None:
+    """Os ``id`` seguem a ordem (caminho, sha256, event_id), não a dos itens: com o
+    mesmo ``observed_at`` a vigente é a de maior ``id``, igual nos dois servidores."""
+    high, low = "f" * 64, "0" * 63 + "1"
+    _ok(
+        api,
+        _it("fonte-a/o.csv", high, verified=True),
+        _it(
+            "fonte-a/o.csv",
+            low,
+            verified=True,
+            gdrive_path=versioned_path("fonte-a/o.csv", low),
+        ),
+    )
+    assert [
+        r[0] for r in _rows(db_path, "SELECT sha256 FROM file_version ORDER BY id")
+    ] == [
+        low,
+        high,
+    ]
+
+
 def test_reobservation_a_b_a(api: Api, db_path: str) -> None:
     ra = _ok(api, _it(sha=A, observed=EARLY, verified=True))["results"][0]
     _ok(

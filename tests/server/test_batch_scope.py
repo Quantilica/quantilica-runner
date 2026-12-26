@@ -135,6 +135,75 @@ def test_key_of_a_cannot_reuse_an_event_id_of_b(api: Api, db_path: str) -> None:
     _assert_refused(api, db_path, item)
 
 
+def test_new_content_on_a_path_shared_with_b_is_accepted(
+    api: Api, db_path: str
+) -> None:
+    """Dividir só o caminho não basta para recusar: inserir conteúdo novo não toca a
+    versão da outra fonte."""
+    _seed(
+        db_path,
+        lambda c: factories.seed_version(
+            c,
+            original_path=PATH_B,
+            sha256=A,
+            source_id="fonte-b",
+            verified=True,
+            gdrive_path=PATH_B,
+        ),
+    )
+    resp = api.post("/batch", {"items": [_item(PATH_B, B)]})
+    assert resp.status == 200, resp.raw
+    [r] = resp.json["results"]
+    assert (r["outcome"], r["verified"], r["replayed"]) == ("inserted", False, False)
+    rows = (
+        sqlite3.connect(db_path)
+        .execute(
+            "SELECT source_id FROM file_version WHERE original_path = ? ORDER BY id",
+            (PATH_B,),
+        )
+        .fetchall()
+    )
+    assert rows == [("fonte-b",), ("fonte-a",)]
+
+
+def test_reobservation_ignores_a_newer_version_of_another_source(
+    server: LedgerServer, db_path: str, clock: ManualClock
+) -> None:
+    """A versão mais nova do caminho é de outra fonte: a da chave não volta."""
+    both = HostKeys(db_path, clock=clock).create(
+        "ambas", collect=("fonte-a", "fonte-b")
+    )
+    api = Api(server, both)
+
+    def seed(c: sqlite3.Connection) -> None:
+        factories.seed_version(
+            c,
+            original_path=PATH_B,
+            sha256=A,
+            source_id="fonte-a",
+            verified=True,
+            gdrive_path=PATH_B,
+            observed_at="2026-04-01T00:00:00.000000Z",
+        )
+        factories.seed_version(
+            c,
+            original_path=PATH_B,
+            sha256=B,
+            source_id="fonte-b",
+            verified=True,
+            gdrive_path=versioned_path(PATH_B, B),
+            observed_at="2026-04-02T00:00:00.000000Z",
+        )
+
+    _seed(db_path, seed)
+    resp = api.post(
+        "/batch", {"items": [_item(PATH_B, A, source="fonte-a", observed=LATE)]}
+    )
+    assert resp.status == 200, resp.raw
+    [r] = resp.json["results"]
+    assert (r["outcome"], r["reobserved"]) == ("duplicate", False)
+
+
 def test_key_with_a_and_b_still_heals_and_reobserves(
     server: LedgerServer, db_path: str, clock: ManualClock
 ) -> None:

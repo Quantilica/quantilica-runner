@@ -674,15 +674,19 @@ def _owners_of_cited_runs(
 def _conferir_escopo(
     conn: sqlite3.Connection, caller: Caller, items: list[BatchItem]
 ) -> None:
-    """Recusa (403, nada gravado) o lote que toca versão de fonte fora da lista de
-    coleta da chave: o mesmo caminho, o mesmo par ``(caminho, sha256)`` ou o mesmo
-    ``event_id`` de uma versão que já existe em outra fonte."""
+    """Recusa (403, nada gravado) o lote que agiria sobre versão de fonte fora da
+    lista de coleta da chave: o par verificado ``(caminho, sha256)`` ou o
+    ``event_id`` de uma versão que já existe em outra fonte. Compartilhar só o
+    caminho não basta: inserir conteúdo novo ali não toca a versão alheia."""
+    pares = list(dict.fromkeys((i.original_path, i.sha256) for i in items))
     rows = conn.execute(
         "SELECT DISTINCT source_id FROM file_version WHERE"
-        " original_path IN (SELECT value FROM json_each(?1))"
+        " (verified = 1 AND EXISTS (SELECT 1 FROM json_each(?1) AS p"
+        "   WHERE json_extract(p.value, '$[0]') = original_path"
+        "   AND json_extract(p.value, '$[1]') = sha256))"
         " OR event_id IN (SELECT value FROM json_each(?2))",
         (
-            _json(list(dict.fromkeys(i.original_path for i in items))),
+            _json([[p, s] for p, s in pares]),
             _json([str(i.event_id) for i in items]),
         ),
     ).fetchall()

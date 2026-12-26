@@ -483,7 +483,11 @@ def test_duplicate_of_an_overwritten_object_is_not_confirmed(
     [r] = _ok(api, _it("fonte-a/dado.csv", first))["results"]
     assert r["outcome"] == "duplicate"
     assert (r["verified"], r["object_ok"], r["gdrive_path"]) == (False, False, None)
-    assert "sobrescrito" in r["warnings"][0]
+    assert r["warnings"] == [
+        "o objeto desta versão no Drive foi sobrescrito (ou o caminho é "
+        "desconhecido): peça o destino em POST batch/plan, suba e reenvie com "
+        "verified=true"
+    ]
 
 
 def test_reupload_repairs_the_overwritten_object(api: Api, db_path: str) -> None:

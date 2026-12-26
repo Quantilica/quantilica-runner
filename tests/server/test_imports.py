@@ -19,6 +19,8 @@ PACKAGE_ROOT = Path(quantilica.runner.__file__).resolve().parent
 ALWAYS_FORBIDDEN = {"sqlalchemy", "fastapi", "quantilica_portal", "workers"}
 #: Único módulo que fala com ``httpx2``.
 HTTPX_MODULES = {"ledger/transport.py", "ledgerapi.py"}
+#: Único módulo que importa o analytics (só roda dentro da geração que converte).
+ANALYTICS_MODULES = {"build_child.py"}
 #: Só biblioteca padrão (mais os irmãos do próprio pacote).
 STDLIB_ONLY = {
     "ledger/errors.py",
@@ -63,6 +65,11 @@ def _allowed(module: str, level: int, relative_path: str) -> str | None:
         return f"{relative_path} só pode usar a biblioteca padrão"
     if top == "quantilica":
         if module == "quantilica.runner" or module.startswith("quantilica.runner."):
+            return None
+        if relative_path in ANALYTICS_MODULES and (
+            module == "quantilica.analytics"
+            or module.startswith("quantilica.analytics.")
+        ):
             return None
         if any(module == ok or module.startswith(ok + ".") for ok in CORE_ALLOWED):
             return None

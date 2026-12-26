@@ -84,5 +84,5 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]
-# DDL fiel ao desenho: linhas largas e comentários ao lado das colunas.
+# DDL em linhas largas: linhas largas e comentários ao lado das colunas.
 "src/quantilica/runner/ledger/schema.py" = ["E501"]

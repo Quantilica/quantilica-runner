@@ -212,7 +212,7 @@ def test_checkpoint_truncate_empties_an_idle_wal(db_path: str) -> None:
 def test_journal_size_limit_lets_the_wal_shrink_after_a_burst(
     db_path: str, limit: int
 ) -> None:
-    """Medida da pendência 2 da nota do SQLite: o WAL volta a encolher depois da rajada?
+    """O WAL volta a encolher depois de uma rajada de gravação?
 
     Uma transação grande (cerca de 300 MiB) incha o WAL; depois do checkpoint, a
     gravação seguinte reaproveita o arquivo e, com o limite, o trunca até ele.

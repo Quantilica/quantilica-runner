@@ -2,7 +2,7 @@
 
 ``authenticate`` descobre quem chama; ``authorize`` é uma função pura que diz se
 aquela chave pode fazer aquilo, a partir de fatos que a rota já leu do pedido.
-Os números das rotas são os da tabela do desenho (``Route``).
+As rotas são numeradas pelo enum ``Route``.
 """
 
 from __future__ import annotations
@@ -148,7 +148,7 @@ def recheck(conn: sqlite3.Connection, caller: Caller) -> Caller:
 
 
 class Route(IntEnum):
-    """Rotas do desenho, pelo número da tabela."""
+    """As 25 rotas da API, numeradas."""
 
     OPEN_RUN = 1
     CLOSE_RUN = 2
@@ -241,7 +241,7 @@ def _authorize_batch(caller: Caller, facts: RequestFacts) -> None:
 
 
 def _authorize_lease(caller: Caller, name: str) -> None:
-    """Regra dos nomes de concessão (desenho, seção 5.3)."""
+    """Regra dos nomes de concessão: a chave só usa nomes das fontes que coleta."""
     for prefix in _COLLECT_LEASES:
         if name.startswith(prefix):
             segment = name[len(prefix) :]

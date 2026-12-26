@@ -194,7 +194,7 @@ def test_other_lease_names_pass_for_any_key() -> None:
 
 
 def test_real_client_names_against_a_realistic_key() -> None:
-    """Nomes que o cliente de hoje monta (desenho, seção 5.3)."""
+    """Nomes de concessão que o cliente monta hoje."""
     caller = Caller("aaaa0006", "host", collect=frozenset({"anac", "unknown"}))
     for name in ("ingest:stream:all", "ingest:finalize:anac", "ingest:stream:unknown"):
         authorize(caller, Route.LEASE_ACQUIRE, RequestFacts(lease_name=name))

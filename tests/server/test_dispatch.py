@@ -98,21 +98,6 @@ def test_authentication_comes_before_query_validation(api: Api) -> None:
     assert resp.status == 401
 
 
-@pytest.mark.parametrize(
-    ("method", "path"),
-    [
-        ("GET", "/exclusions"),
-        ("PUT", "/exclusions/path"),
-        ("GET", "/exceptions"),
-        ("POST", "/exceptions/import"),
-    ],
-)
-def test_routes_of_later_packages_answer_501(api: Api, method: str, path: str) -> None:
-    resp = api.call(method, path, {})
-    assert resp.status == 501
-    assert resp.problem_type == "not-implemented"
-
-
 # --- query e caminho ---------------------------------------------------------
 
 
@@ -291,3 +276,16 @@ def test_extra_route_sees_the_cleaned_actor(db_path: str, key_a: str) -> None:
     api.get("/spy", headers={"X-Actor": " dk<script>@ex.com "})
     api.get("/spy")
     assert seen == ["dkscript@ex.com", None]
+
+
+def test_a_route_whose_module_is_missing_answers_501(
+    db_path: str, key_a: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    table = (
+        *ROUTE_TABLE,
+        (Route.RUN_GET, "GET", "/futura", "modulo_que_nao_existe", "f"),
+    )
+    monkeypatch.setattr("quantilica.runner.ledger.dispatch.ROUTE_TABLE", table)
+    resp = Api(LedgerServer(db_path), key_a).get("/futura")
+    assert resp.status == 501
+    assert resp.problem_type == "not-implemented"

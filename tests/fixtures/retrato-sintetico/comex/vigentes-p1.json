@@ -1,0 +1,44 @@
+{
+ "count": 2,
+ "data": [
+  {
+   "dataset_id": "dados",
+   "gdrive_issue": null,
+   "gdrive_path": "_versoes/comex/c457582ac022d225b8b751b56ccb5756acf59f3f3985cd7a526797f6ad1f8c26.csv",
+   "observed_at": "2026-05-03T07:00:00Z",
+   "path": "comex/dados/ncm.csv",
+   "sha256": "c457582ac022d225b8b751b56ccb5756acf59f3f3985cd7a526797f6ad1f8c26",
+   "size_bytes": 135,
+   "source_id": "comex",
+   "url": "https://exemplo.invalid/comex/dados/ncm.csv",
+   "version_id": 22
+  },
+  {
+   "dataset_id": "dados",
+   "gdrive_issue": null,
+   "gdrive_path": "comex/dados/pais.csv",
+   "observed_at": "2026-05-01T07:30:00Z",
+   "path": "comex/dados/pais.csv",
+   "sha256": "512866260eb2e8fd9a759d30ad5eb0d5ef981fc44b642c79cd7799eee69add1f",
+   "size_bytes": 142,
+   "source_id": "comex",
+   "url": "https://exemplo.invalid/comex/dados/pais.csv",
+   "version_id": 23
+  }
+ ],
+ "excluded": 0,
+ "generated_at": "2026-12-26T16:44:36Z",
+ "meta": {
+  "after": null,
+  "count": 2,
+  "limit": 3,
+  "next_after": null,
+  "total": 2,
+  "view": "current"
+ },
+ "path_excluded": 0,
+ "signature": "532103a22ed5e67ea63ac32d7971498f57e61e7c4bd2ce16d045703900b06476",
+ "size_bytes": 277,
+ "source_id": "comex",
+ "without_size": 0
+}

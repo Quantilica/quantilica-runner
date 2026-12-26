@@ -1,0 +1,56 @@
+{
+ "count": 7,
+ "data": [
+  {
+   "dataset_id": "dados",
+   "gdrive_issue": null,
+   "gdrive_path": "alfa/dados/sem_url.csv",
+   "observed_at": "2026-05-01T16:30:00Z",
+   "path": "alfa/dados/sem_url.csv",
+   "sha256": "2b3fb7904743691d913d248d3a63fa9d3321f823d7add4af3f6ba0c8aa2c337f",
+   "size_bytes": 128,
+   "source_id": "alfa",
+   "url": "",
+   "version_id": 14
+  },
+  {
+   "dataset_id": "dados",
+   "gdrive_issue": "not-verified",
+   "gdrive_path": null,
+   "observed_at": "2026-05-01T16:00:00Z",
+   "path": "alfa/dados/sem_verif.csv",
+   "sha256": "4857a0af0affe8b6fb50d8f1bd93afb7e50e8ef7e79a88625e1ac18daaa4a15b",
+   "size_bytes": 128,
+   "source_id": "alfa",
+   "url": "https://exemplo.invalid/alfa/dados/sem_verif.csv",
+   "version_id": 13
+  },
+  {
+   "dataset_id": "dados",
+   "gdrive_issue": null,
+   "gdrive_path": "_versoes/alfa/6a5737197e2f3aa157510e93399a5ecfd9c804a4fec73bdfbd43b7f4a5c52809.csv",
+   "observed_at": "2026-05-03T10:00:00Z",
+   "path": "alfa/dados/serie.csv",
+   "sha256": "6a5737197e2f3aa157510e93399a5ecfd9c804a4fec73bdfbd43b7f4a5c52809",
+   "size_bytes": 149,
+   "source_id": "alfa",
+   "url": "https://exemplo.invalid/alfa/dados/serie.csv",
+   "version_id": 3
+  }
+ ],
+ "excluded": 1,
+ "generated_at": "2026-12-26T16:44:36Z",
+ "meta": {
+  "after": "alfa/dados/excl_prev.csv",
+  "count": 3,
+  "limit": 3,
+  "next_after": "alfa/dados/serie.csv",
+  "total": 7,
+  "view": "current"
+ },
+ "path_excluded": 1,
+ "signature": "84fa8e7043739b53cb794d7cf51c35ba887a2ad0f64ea80ba5563bd1f7ae54a3",
+ "size_bytes": 973,
+ "source_id": "alfa",
+ "without_size": 0
+}

@@ -1,0 +1,32 @@
+{
+ "count": 7,
+ "data": [
+  {
+   "dataset_id": "dados",
+   "gdrive_issue": null,
+   "gdrive_path": "_versoes/alfa/9ce1f56c0873b378175ffbbd76efbe7685f771126a283f05a47132d7806973f0.csv",
+   "observed_at": "2026-05-02T13:00:00Z",
+   "path": "alfa/dados/excl_sha.csv",
+   "sha256": "9ce1f56c0873b378175ffbbd76efbe7685f771126a283f05a47132d7806973f0",
+   "size_bytes": 128,
+   "source_id": "alfa",
+   "url": "https://exemplo.invalid/alfa/dados/excl_sha.csv",
+   "version_id": 8
+  }
+ ],
+ "excluded": 1,
+ "generated_at": "2026-12-26T16:44:36Z",
+ "meta": {
+  "after": null,
+  "count": 1,
+  "limit": 3,
+  "next_after": null,
+  "total": 1,
+  "view": "excluded"
+ },
+ "path_excluded": 1,
+ "signature": "84fa8e7043739b53cb794d7cf51c35ba887a2ad0f64ea80ba5563bd1f7ae54a3",
+ "size_bytes": 973,
+ "source_id": "alfa",
+ "without_size": 0
+}

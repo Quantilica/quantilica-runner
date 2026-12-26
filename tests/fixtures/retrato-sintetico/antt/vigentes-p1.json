@@ -1,0 +1,56 @@
+{
+ "count": 3,
+ "data": [
+  {
+   "dataset_id": "dados",
+   "gdrive_issue": null,
+   "gdrive_path": "_versoes/antt/f84ca1ce3d04e931c2797eaa7e7d7f57667a3ff359bf1f0f53a7f7f3e634811d.csv",
+   "observed_at": "2026-05-03T08:00:00Z",
+   "path": "antt/dados/a.csv",
+   "sha256": "f84ca1ce3d04e931c2797eaa7e7d7f57667a3ff359bf1f0f53a7f7f3e634811d",
+   "size_bytes": 149,
+   "source_id": "antt",
+   "url": "https://exemplo.invalid/antt/dados/a.csv",
+   "version_id": 17
+  },
+  {
+   "dataset_id": "dados",
+   "gdrive_issue": null,
+   "gdrive_path": "antt/dados/b.csv",
+   "observed_at": "2026-05-02T08:00:00Z",
+   "path": "antt/dados/b.csv",
+   "sha256": "13e7d149d31be10daa8af1d17c42a688a09e7802f7b1675d7d0edcce76727e39",
+   "size_bytes": 149,
+   "source_id": "antt",
+   "url": "https://exemplo.invalid/antt/dados/b.csv",
+   "version_id": 16
+  },
+  {
+   "dataset_id": "dados",
+   "gdrive_issue": null,
+   "gdrive_path": "_versoes/antt/b5a61c4b83e150e0a501920813066f8802c410509c2d4256a51aae36cc68f7a5.csv",
+   "observed_at": "2026-05-04T09:00:00Z",
+   "path": "antt/dados/c.csv",
+   "sha256": "b5a61c4b83e150e0a501920813066f8802c410509c2d4256a51aae36cc68f7a5",
+   "size_bytes": 149,
+   "source_id": "antt",
+   "url": "https://exemplo.invalid/antt/dados/c.csv",
+   "version_id": 19
+  }
+ ],
+ "excluded": 0,
+ "generated_at": "2026-12-26T16:44:36Z",
+ "meta": {
+  "after": null,
+  "count": 3,
+  "limit": 3,
+  "next_after": null,
+  "total": 3,
+  "view": "current"
+ },
+ "path_excluded": 0,
+ "signature": "35d85a9d8f03cdf45b6998c7c5407116f92f2682f350273ace287e2a8545e4c4",
+ "size_bytes": 447,
+ "source_id": "antt",
+ "without_size": 0
+}

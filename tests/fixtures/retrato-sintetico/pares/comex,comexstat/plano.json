@@ -1,0 +1,21 @@
+{
+ "generated_at": "2026-12-26T16:44:36Z",
+ "sources": {
+  "comex": {
+   "count": 2,
+   "excluded": 0,
+   "path_excluded": 0,
+   "signature": "532103a22ed5e67ea63ac32d7971498f57e61e7c4bd2ce16d045703900b06476",
+   "size_bytes": 277,
+   "without_size": 0
+  },
+  "comexstat": {
+   "count": 1,
+   "excluded": 0,
+   "path_excluded": 0,
+   "signature": "204fceaa314d12b0af739d70f8713b81233d0d2a1847227152c977f791233ca3",
+   "size_bytes": 128,
+   "without_size": 0
+  }
+ }
+}

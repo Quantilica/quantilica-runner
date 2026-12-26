@@ -1,0 +1,37 @@
+{
+ "data": [
+  {
+   "criado_em": "2026-12-26T16:44:36Z",
+   "criado_por": "sintetico",
+   "expira_em": null,
+   "motivo": "conferido",
+   "path": "alfa/dados/serie.csv",
+   "source_id": "alfa",
+   "vigente": true
+  },
+  {
+   "criado_em": "2026-12-26T16:44:36Z",
+   "criado_por": "sintetico",
+   "expira_em": "3000-01-01T02:59:59Z",
+   "motivo": "temporária",
+   "path": "antt/dados/a.csv",
+   "source_id": "antt",
+   "vigente": true
+  },
+  {
+   "criado_em": "2026-12-26T16:44:36Z",
+   "criado_por": "sintetico",
+   "expira_em": "2026-01-03T02:59:59Z",
+   "motivo": "vencida",
+   "path": "comex/dados/pais.csv",
+   "source_id": "comex",
+   "vigente": false
+  }
+ ],
+ "meta": {
+  "active_count": 2,
+  "count": 3,
+  "generated_at": "2026-12-26T16:44:36.828572Z",
+  "sha256": "0457e08b1d9fa3b8b1a30f0ff16e8fbedf345b2654fddb89d852178088666f61"
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "data": [
+  {
+   "created_at": "2026-12-26T16:44:36Z",
+   "kind": "sha",
+   "note": null,
+   "original_path": null,
+   "reason": "sha sem versão",
+   "sha256": "015c14f491e0c8ecc284ea6d9ea01b6c41a75dc75323f57427733a4b365c1159",
+   "use_previous": false
+  },
+  {
+   "created_at": "2026-12-26T16:44:36Z",
+   "kind": "sha",
+   "note": "sem retorno",
+   "original_path": null,
+   "reason": "conteúdo sintético ruim",
+   "sha256": "9ce1f56c0873b378175ffbbd76efbe7685f771126a283f05a47132d7806973f0",
+   "use_previous": false
+  },
+  {
+   "created_at": "2026-12-26T16:44:36Z",
+   "kind": "path",
+   "note": "n",
+   "original_path": "alfa/dados/excl_path.csv",
+   "reason": "só neste caminho",
+   "sha256": "cb1a74ae6c597ad32701ad8f84bfaf26c02b2762d6eb3b672aacafd277fd08cf",
+   "use_previous": false
+  },
+  {
+   "created_at": "2026-12-26T16:44:36Z",
+   "kind": "sha",
+   "note": null,
+   "original_path": null,
+   "reason": "ruim, usar o anterior",
+   "sha256": "feb7dbf0be03007cc1db1b5b85fc032038e210a6bde006c6d5265f49532869d7",
+   "use_previous": true
+  }
+ ],
+ "meta": {
+  "count": 4,
+  "limit": 10,
+  "offset": 0,
+  "total": 4
+ }
+}

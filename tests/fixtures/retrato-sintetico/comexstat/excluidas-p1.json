@@ -1,0 +1,19 @@
+{
+ "count": 2,
+ "data": [],
+ "excluded": 0,
+ "generated_at": "2026-12-26T16:44:36Z",
+ "meta": {
+  "after": null,
+  "count": 0,
+  "limit": 3,
+  "next_after": null,
+  "total": 0,
+  "view": "excluded"
+ },
+ "path_excluded": 0,
+ "signature": "9a42c51d31e83427ee320066f9108774201e46b9bbd013530e765adc9b3cb9cb",
+ "size_bytes": 263,
+ "source_id": "comexstat",
+ "without_size": 0
+}

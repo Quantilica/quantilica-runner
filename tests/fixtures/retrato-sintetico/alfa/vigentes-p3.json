@@ -1,0 +1,32 @@
+{
+ "count": 7,
+ "data": [
+  {
+   "dataset_id": "outro",
+   "gdrive_issue": null,
+   "gdrive_path": "alfa/dados/ÍNDICE.csv",
+   "observed_at": "2026-05-01T12:00:00Z",
+   "path": "alfa/dados/ÍNDICE.csv",
+   "sha256": "bdff8cab0cdd59e2b506a1b1688384bc035dcda8a39030cce3758dda86326c3e",
+   "size_bytes": 156,
+   "source_id": "alfa",
+   "url": "https://exemplo.invalid/alfa/dados/ÍNDICE.csv",
+   "version_id": 6
+  }
+ ],
+ "excluded": 1,
+ "generated_at": "2026-12-26T16:44:36Z",
+ "meta": {
+  "after": "alfa/dados/serie.csv",
+  "count": 1,
+  "limit": 3,
+  "next_after": null,
+  "total": 7,
+  "view": "current"
+ },
+ "path_excluded": 1,
+ "signature": "84fa8e7043739b53cb794d7cf51c35ba887a2ad0f64ea80ba5563bd1f7ae54a3",
+ "size_bytes": 973,
+ "source_id": "alfa",
+ "without_size": 0
+}

@@ -8,11 +8,13 @@ que formata e lê esse texto.
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 DB_DATETIME_LENGTH = 27
 _FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
+_DB_SHAPE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z", re.ASCII)
 
 
 class Clock(Protocol):
@@ -53,9 +55,11 @@ def to_db(value: datetime) -> str:
 
 def from_db(text: str) -> datetime:
     """Lê o texto de largura fixa de volta para um ``datetime`` em UTC."""
-    if len(text) != DB_DATETIME_LENGTH or not text.endswith("Z"):
+    if len(text) != DB_DATETIME_LENGTH or _DB_SHAPE.fullmatch(text) is None:
         raise ValueError(f"data do banco fora do formato: {text!r}")
-    return datetime.strptime(text, _FORMAT).replace(tzinfo=UTC)
+    # ``fromisoformat`` é cerca de 20 vezes mais rápido que ``strptime`` e o
+    # plano lê centenas de milhares de datas por reconstrução.
+    return datetime.fromisoformat(text).replace(tzinfo=UTC)
 
 
 def now_db(clock: Clock) -> str:

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from support.api import Api
 
+from quantilica.runner import failure
 from quantilica.runner.ledger import db
 from quantilica.runner.ledger.clock import ManualClock
 from quantilica.runner.ledger.dispatch import LedgerServer
@@ -66,3 +67,16 @@ def key_b(db_path: str, clock: ManualClock) -> str:
 @pytest.fixture
 def api(server: LedgerServer, key_a: str) -> Api:
     return Api(server, key_a)
+
+
+@pytest.fixture(autouse=True)
+def no_systemd_scheduler(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nenhum teste inicia unidade: instanciar o ``SystemdScheduler`` falha."""
+
+    def refuse(self: object, *args: object, **kwargs: object) -> None:
+        raise AssertionError(
+            "SystemdScheduler não pode ser instanciado em teste: "
+            "injete um agendador falso"
+        )
+
+    monkeypatch.setattr(failure.SystemdScheduler, "__init__", refuse)

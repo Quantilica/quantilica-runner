@@ -321,18 +321,87 @@ def test_oversize_body_is_rejected_before_reading(
     assert headers["Content-Length"] == str(len(payload))
 
 
-def test_oversize_without_length_reads_at_most_limit_plus_one(
+def test_transfer_encoding_without_length_is_411_without_reading(
     tmp_path: Path, clock: ManualClock
 ) -> None:
     server = LedgerServer(
         str(tmp_path / "l.db"), clock=clock, limits=Limits(batch_max_payload_bytes=1000)
     )
     stream = _CountingStream(b"x" * 50_000)
-    status, _, _ = _call(
+    status, _, payload = _call(
         make_app(server), _environ(stream, HTTP_TRANSFER_ENCODING="chunked")
     )
-    assert status.startswith("413")
-    assert stream.read_bytes == 1001
+    assert status.startswith("411")
+    assert stream.read_bytes == 0
+    assert json.loads(payload)["status"] == 411
+
+
+def test_non_numeric_content_length_is_400_without_reading(
+    tmp_path: Path, clock: ManualClock
+) -> None:
+    server = LedgerServer(str(tmp_path / "l.db"), clock=clock)
+    for value in ("abc", "-5", "1e3", "\u0663"):
+        stream = _CountingStream(b"x" * 100)
+        status, _, payload = _call(
+            make_app(server), _environ(stream, CONTENT_LENGTH=value)
+        )
+        assert status.startswith("400"), value
+        assert stream.read_bytes == 0
+        assert json.loads(payload)["type"].endswith("bad-request")
+
+
+def _raw_exchange(port: int, request: bytes, *, close_write: bool = False) -> bytes:
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+        sock.sendall(request)
+        if close_write:
+            sock.shutdown(socket.SHUT_WR)
+        data = b""
+        while True:
+            try:
+                chunk = sock.recv(4096)
+            except TimeoutError:
+                break
+            if not chunk:
+                break
+            data += chunk
+        return data
+
+
+@pytest.fixture
+def raw_loopback(tmp_path: Path, clock: ManualClock) -> Iterator[int]:
+    server = LedgerServer(str(tmp_path / "l.db"), clock=clock)
+    httpd = serve_loopback(server)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield httpd.server_port
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(5)
+
+
+def test_chunked_over_the_network_answers_411_at_once(raw_loopback: int) -> None:
+    request = (
+        b"POST " + API_PREFIX.encode() + b"/runs HTTP/1.1\r\nHost: x\r\n"
+        b"Transfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n"
+    )
+    # Sem fechar a escrita: a resposta tem de vir sem esperar o fim do corpo.
+    with socket.create_connection(("127.0.0.1", raw_loopback), timeout=3) as sock:
+        sock.sendall(request)
+        assert sock.recv(4096).startswith(b"HTTP/1.0 411")
+
+
+def test_stalled_client_is_dropped_by_the_socket_timeout(
+    raw_loopback: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from quantilica.runner.ledger import wsgi
+
+    monkeypatch.setattr(wsgi._QuietHandler, "timeout", 0.3)
+    with socket.create_connection(("127.0.0.1", raw_loopback), timeout=5) as sock:
+        sock.sendall(b"POST /api/v2/admin/ingest/runs HTTP/1.1\r\nHost: x\r\n")
+        # Cabeçalho incompleto: o servidor desiste e fecha a conexão.
+        assert sock.recv(4096) == b""
 
 
 def test_oversize_over_the_network(tmp_path: Path, clock: ManualClock) -> None:

@@ -2,7 +2,8 @@
 
 ``LedgerServer.handle`` é a única entrada do servidor; este arquivo só traduz o
 ambiente WSGI para ela e a resposta de volta. O corpo grande demais é recusado
-com 413 antes de ser lido. Por padrão o serviço só aceita endereço de loopback.
+com 413 antes de ser lido, e ``Transfer-Encoding`` sem ``Content-Length`` com 411.
+Por padrão o serviço só aceita endereço de loopback.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from urllib.parse import quote
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer
 
 from .dispatch import LedgerServer
+from .entry import payload_too_large
+from .errors import LedgerProblem
 
 WsgiApp = Callable[[dict[str, Any], Callable[..., Any]], Iterable[bytes]]
 
@@ -46,20 +49,36 @@ def _target(environ: dict[str, Any]) -> str:
     return f"{target}?{query}" if query else target
 
 
-def _read_body(environ: dict[str, Any], limit: int) -> bytes | None:
-    """O corpo, ou ``None`` se passa do limite (sem ler além de ``limit + 1``)."""
-    raw = environ.get("CONTENT_LENGTH") or ""
+def _read_body(environ: dict[str, Any], limit: int) -> bytes | LedgerProblem:
+    """O corpo, ou o problema que recusa o pedido sem ler além do necessário.
+
+    O ``wsgiref`` não decodifica ``chunked`` nem sabe onde o corpo termina sem
+    ``Content-Length``; ler assim prenderia a thread. Sem o cabeçalho, o corpo é
+    vazio, e ``Transfer-Encoding`` sem ele é 411.
+    """
+    raw = (environ.get("CONTENT_LENGTH") or "").strip()
     stream = environ["wsgi.input"]
-    if raw.strip():
-        try:
-            length = int(raw)
-        except ValueError:
-            return None
-        if length < 0 or length > limit:
-            return None
-        return stream.read(length) if length else b""
-    data = stream.read(limit + 1) if environ.get("HTTP_TRANSFER_ENCODING") else b""
-    return None if len(data) > limit else data
+    if not raw:
+        if environ.get("HTTP_TRANSFER_ENCODING"):
+            return LedgerProblem(
+                411,
+                type="client-error",
+                title="Erro",
+                detail="Envie o corpo com Content-Length; Transfer-Encoding "
+                "não é aceito.",
+            )
+        return b""
+    if not (raw.isascii() and raw.isdigit()):
+        return LedgerProblem(
+            400,
+            type="bad-request",
+            title="Requisição inválida",
+            detail="Content-Length inválido.",
+        )
+    length = int(raw)
+    if length > limit:
+        return payload_too_large(limit, "o pedido")
+    return stream.read(length) if length else b""
 
 
 def make_app(server: LedgerServer) -> WsgiApp:
@@ -68,8 +87,8 @@ def make_app(server: LedgerServer) -> WsgiApp:
     def app(environ: dict[str, Any], start_response: Callable[..., Any]) -> list[bytes]:
         target = _target(environ)
         body = _read_body(environ, server.max_body_bytes)
-        if body is None:
-            status, headers, payload = server.reject_oversize(target)
+        if isinstance(body, LedgerProblem):
+            status, headers, payload = server.reject(body, target)
         else:
             status, headers, payload = server.handle(
                 environ["REQUEST_METHOD"], target, _headers(environ), body
@@ -94,7 +113,13 @@ def is_loopback(host: str) -> bool:
         return False
 
 
+#: Espera máxima por dados de um cliente parado; sem isso cada um prende uma thread.
+SOCKET_TIMEOUT_S = 30.0
+
+
 class _QuietHandler(WSGIRequestHandler):
+    timeout = SOCKET_TIMEOUT_S
+
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         """Sem registro de acesso: o alvo pode trazer nomes de fonte e de caminho."""
 

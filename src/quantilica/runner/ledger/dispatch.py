@@ -251,10 +251,15 @@ class LedgerServer:
         """Maior corpo aceito (o adaptador de rede recusa antes de ler)."""
         return self.limits.batch_max_payload_bytes
 
+    def reject(
+        self, problem: LedgerProblem, target: str
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Resposta de uma recusa feita antes de ler o corpo (413, 411, 400)."""
+        return self._problem(problem, unquote(urlsplit(target).path))
+
     def reject_oversize(self, target: str) -> tuple[int, dict[str, str], bytes]:
         """O 413 de corpo grande demais, para quem o recusa sem ler o corpo."""
-        problem = payload_too_large(self.max_body_bytes, "o pedido")
-        return self._problem(problem, unquote(urlsplit(target).path))
+        return self.reject(payload_too_large(self.max_body_bytes, "o pedido"), target)
 
     def _serve(
         self,

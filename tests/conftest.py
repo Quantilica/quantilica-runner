@@ -7,9 +7,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from support.api import Api
 
 from quantilica.runner.ledger import db
 from quantilica.runner.ledger.clock import ManualClock
+from quantilica.runner.ledger.dispatch import LedgerServer
+from quantilica.runner.ledger.keys import HostKeys
 
 
 @pytest.fixture
@@ -32,3 +35,25 @@ def conn(db_path: str) -> Iterator[sqlite3.Connection]:
         yield connection
     finally:
         connection.close()
+
+
+@pytest.fixture
+def server(db_path: str, clock: ManualClock) -> LedgerServer:
+    """Servidor sobre o ledger novo, com relógio manual."""
+    return LedgerServer(db_path, clock=clock)
+
+
+@pytest.fixture
+def key_a(db_path: str, clock: ManualClock) -> str:
+    """Chave de coleta da fonte ``fonte-a``."""
+    return HostKeys(db_path, clock=clock).create("host-a", collect=("fonte-a",))
+
+
+@pytest.fixture
+def key_b(db_path: str, clock: ManualClock) -> str:
+    return HostKeys(db_path, clock=clock).create("host-b", collect=("fonte-b",))
+
+
+@pytest.fixture
+def api(server: LedgerServer, key_a: str) -> Api:
+    return Api(server, key_a)

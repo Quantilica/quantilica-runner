@@ -72,9 +72,11 @@ class Http:
         )  # fmt: skip
 
     def timed(self, route: str, **headers: str) -> tuple[httpx2.Response, float]:
-        started = time.perf_counter()
+        """Resposta e tempo de CPU do processo (o servidor roda nele): o limiar mede o
+        custo da consulta e não depende da carga de outros processos."""
+        started = time.process_time()
         resp = self.get(route, **headers)
-        return resp, time.perf_counter() - started
+        return resp, time.process_time() - started
 
 
 @pytest.fixture

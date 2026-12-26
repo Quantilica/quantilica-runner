@@ -1,7 +1,7 @@
 """Custo da vigente com volume sintético (só com ``-m slow``).
 
 Ledger de 342.080 versões em 30 fontes (``support.synthetic``), gerado uma vez por
-sessão e copiado por teste. Os limiares são os do desenho; os valores medidos ficam
+sessão e copiado por teste. Os limiares valem para o tempo de CPU do processo; os valores medidos ficam
 na mensagem do commit que os ajustou. Sem HTTP: tudo por ``plan.resolve``.
 """
 
@@ -65,9 +65,11 @@ def spy(monkeypatch: pytest.MonkeyPatch) -> list[int]:
 
 
 def timed(fn: Any) -> tuple[Any, float]:
-    started = time.perf_counter()
+    """Resultado e tempo de CPU do processo (não o de relógio): o limiar mede o custo
+    da consulta e não depende da carga de outros processos na máquina."""
+    started = time.process_time()
     result = fn()
-    return result, time.perf_counter() - started
+    return result, time.process_time() - started
 
 
 def test_the_volume_has_the_expected_shape(vconn: sqlite3.Connection) -> None:

@@ -39,10 +39,17 @@ COUNTER_MAX_AGE_DAYS = 7
 ORIGIN_DAY_ENV = "QUANTILICA_RUNNER_DIA_ORIGEM"
 
 EXIT_PARTIAL = 3
+EXIT_REBUILD_PENDING = 20
 EXIT_LOCAL_INFRA = 75
 EXIT_CONFIG = 78
 EXIT_TIMEOUT = 124
 SIGKILL = int(signal_module.SIGKILL)
+#: Saídas de uma rodada encerrada por SIGHUP, SIGINT ou SIGTERM (128 + sinal).
+SIGNAL_EXITS = (
+    128 + int(signal_module.SIGHUP),
+    128 + int(signal_module.SIGINT),
+    128 + int(signal_module.SIGTERM),
+)
 
 
 class FailureClass(enum.StrEnum):
@@ -181,6 +188,9 @@ def classify(exit_code: int, signal: int | None, log_tail: str = "") -> FailureC
         return FailureClass.TIMEOUT
     if signal is not None:
         return FailureClass.OOM_KILLED if signal == SIGKILL else FailureClass.SIGNALED
+    if exit_code in SIGNAL_EXITS:
+        # a rodada interrompida (ou um passo que trata o sinal) sai assim, sem sinal
+        return FailureClass.SIGNALED
     if exit_code == EXIT_PARTIAL:
         return FailureClass.PARTIAL_SYNC
     if exit_code == EXIT_LOCAL_INFRA:
@@ -243,8 +253,10 @@ class RetryPolicy:
             return RetryDecision(False, "tempo limite não repete")
         if exit_code == EXIT_PARTIAL:
             return RetryDecision(False, "sync parcial não repete")
-        if signal is not None:
+        if signal is not None or exit_code in SIGNAL_EXITS:
             return RetryDecision(False, "rodada encerrada por sinal não repete")
+        if exit_code == EXIT_REBUILD_PENDING:
+            return RetryDecision(False, "reconstrução pendente de confirmação")
         if str(klass) not in cfg.categorias:
             return RetryDecision(False, f"classe {klass} fora de repeticao.categorias")
         if not generation_executable:

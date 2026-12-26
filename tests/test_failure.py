@@ -56,6 +56,9 @@ def test_enum_matches_config_categories() -> None:
         (124, 9, FailureClass.TIMEOUT),
         (137, 9, FailureClass.OOM_KILLED),
         (143, 15, FailureClass.SIGNALED),
+        (129, None, FailureClass.SIGNALED),
+        (130, None, FailureClass.SIGNALED),
+        (143, None, FailureClass.SIGNALED),
         (3, None, FailureClass.PARTIAL_SYNC),
         (75, None, FailureClass.LOCAL_INFRA),
         (78, None, FailureClass.CONFIG_ERROR),
@@ -217,6 +220,24 @@ def test_policy_skips_ok_and_partial(exit_code: int) -> None:
 
 def test_policy_skips_any_signal() -> None:
     assert not _policy().decide(143, 15, FailureClass.UPSTREAM_CONNECT, 0).retry
+
+
+@pytest.mark.parametrize("exit_code", [129, 130, 143])
+def test_policy_never_repeats_a_signal_exit_even_without_the_signal_number(
+    exit_code: int,
+) -> None:
+    log = "httpx.ConnectError: connection refused\n"
+    klass = classify(exit_code, None, log)
+    assert klass is FailureClass.SIGNALED
+    assert not _policy().decide(exit_code, None, klass, 0).retry
+    # mesmo com uma classe que repetiria, a saída por sinal manda
+    assert not _policy().decide(exit_code, None, FailureClass.UPSTREAM_CONNECT, 0).retry
+
+
+def test_policy_never_repeats_a_pending_rebuild_confirmation() -> None:
+    decision = _policy().decide(20, None, FailureClass.UPSTREAM_CONNECT, 0)
+    assert not decision.retry
+    assert "confirmação" in decision.reason
 
 
 def test_policy_skips_class_out_of_list() -> None:

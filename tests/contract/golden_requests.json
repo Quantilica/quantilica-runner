@@ -1,0 +1,901 @@
+{
+ "bodies": [
+  {
+   "name": "run-sem-run_uid",
+   "method": "POST",
+   "path": "/runs",
+   "json": {
+    "fetcher": "f",
+    "command": "c"
+   },
+   "status": 422,
+   "fields": [
+    "run_uid"
+   ]
+  },
+  {
+   "name": "run-uid-invalido-e-fetcher-vazio",
+   "method": "POST",
+   "path": "/runs",
+   "json": {
+    "run_uid": "x",
+    "fetcher": "",
+    "command": "c"
+   },
+   "status": 422,
+   "fields": [
+    "run_uid",
+    "fetcher"
+   ]
+  },
+  {
+   "name": "run-campo-desconhecido",
+   "method": "POST",
+   "path": "/runs",
+   "json": {
+    "run_uid": "$uuid",
+    "fetcher": "f",
+    "command": "c",
+    "extra": 1
+   },
+   "status": 422,
+   "fields": [
+    "extra"
+   ]
+  },
+  {
+   "name": "run-data-sem-fuso",
+   "method": "POST",
+   "path": "/runs",
+   "json": {
+    "run_uid": "$uuid",
+    "fetcher": "f",
+    "command": "c",
+    "started_at": "2026-01-01T00:00:00"
+   },
+   "status": 422,
+   "fields": [
+    "started_at"
+   ]
+  },
+  {
+   "name": "run-corpo-nao-e-objeto",
+   "method": "POST",
+   "path": "/runs",
+   "raw": "[1, 2]",
+   "status": 422,
+   "fields": [
+    ""
+   ]
+  },
+  {
+   "name": "run-json-malformado",
+   "method": "POST",
+   "path": "/runs",
+   "raw": "{nao e json",
+   "status": 400
+  },
+  {
+   "name": "run-corpo-vazio",
+   "method": "POST",
+   "path": "/runs",
+   "raw": "",
+   "status": 400
+  },
+  {
+   "name": "fechar-status-invalido",
+   "method": "PATCH",
+   "path": "/runs/$uuid",
+   "json": {
+    "status": "running"
+   },
+   "status": 422,
+   "fields": [
+    "status"
+   ]
+  },
+  {
+   "name": "fechar-duracao-negativa",
+   "method": "PATCH",
+   "path": "/runs/$uuid",
+   "json": {
+    "status": "success",
+    "duration_s": -1
+   },
+   "status": 422,
+   "fields": [
+    "duration_s"
+   ]
+  },
+  {
+   "name": "lote-chave-errada",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "itens": []
+   },
+   "status": 400
+  },
+  {
+   "name": "lote-lista-vazia",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": []
+   },
+   "status": 400
+  },
+  {
+   "name": "lote-items-nao-e-lista",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": "x"
+   },
+   "status": 400
+  },
+  {
+   "name": "lote-chave-extra",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {}
+     }
+    ],
+    "outra": 1
+   },
+   "status": 400
+  },
+  {
+   "name": "lote-sha-curto-no-item-1",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {}
+     },
+     {
+      "$item": {
+       "sha256": "curto"
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 1,
+     "field": "sha256"
+    }
+   ]
+  },
+  {
+   "name": "lote-caminho-absoluto-no-item-0",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {
+       "original_path": "/abs/x.csv"
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": "original_path"
+    }
+   ]
+  },
+  {
+   "name": "lote-verificado-sem-gdrive_path",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {
+       "verified": true
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": ""
+    }
+   ]
+  },
+  {
+   "name": "lote-gdrive_path-sem-verificado",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {
+       "gdrive_path": "$path"
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": ""
+    }
+   ]
+  },
+  {
+   "name": "lote-evento-no-futuro",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {
+       "observed_at": "2999-01-01T00:00:00Z"
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": "observed_at"
+    }
+   ]
+  },
+  {
+   "name": "lote-evento-antes-de-2000",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {
+       "observed_at": "1999-12-31T00:00:00Z"
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": "observed_at"
+    }
+   ]
+  },
+  {
+   "name": "lote-data-sem-fuso",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {
+       "observed_at": "2026-05-01T00:00:00"
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": "observed_at"
+    }
+   ]
+  },
+  {
+   "name": "lote-tamanho-negativo",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {
+       "size_bytes": -1
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": "size_bytes"
+    }
+   ]
+  },
+  {
+   "name": "lote-nul-na-url",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {
+       "url": "http://x/\u0000y"
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": "url"
+    }
+   ]
+  },
+  {
+   "name": "lote-campo-desconhecido",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {
+       "campo_novo": 1
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": "campo_novo"
+    }
+   ]
+  },
+  {
+   "name": "lote-modified_source-sem-data",
+   "method": "POST",
+   "path": "/batch",
+   "json": {
+    "items": [
+     {
+      "$item": {
+       "modified_source": "header"
+      }
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": ""
+    }
+   ]
+  },
+  {
+   "name": "lote-json-malformado",
+   "method": "POST",
+   "path": "/batch",
+   "raw": "{",
+   "status": 400
+  },
+  {
+   "name": "plano-chave-errada",
+   "method": "POST",
+   "path": "/batch/plan",
+   "json": {
+    "itens": []
+   },
+   "status": 400
+  },
+  {
+   "name": "plano-sha-invalido-no-item-1",
+   "method": "POST",
+   "path": "/batch/plan",
+   "json": {
+    "items": [
+     {
+      "original_path": "f/x.csv",
+      "sha256": "$sha"
+     },
+     {
+      "original_path": "f/x.csv",
+      "sha256": "zz"
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 1,
+     "field": "sha256"
+    }
+   ]
+  },
+  {
+   "name": "plano-campo-desconhecido",
+   "method": "POST",
+   "path": "/batch/plan",
+   "json": {
+    "items": [
+     {
+      "original_path": "f/x.csv",
+      "sha256": "$sha",
+      "extra": 1
+     }
+    ]
+   },
+   "status": 422,
+   "errors": [
+    {
+     "index": 0,
+     "field": "extra"
+    }
+   ]
+  },
+  {
+   "name": "lookup-urls-sem-fonte",
+   "method": "POST",
+   "path": "/plan/lookup",
+   "json": {
+    "urls": [
+     "http://x/y"
+    ]
+   },
+   "status": 422
+  },
+  {
+   "name": "lookup-campo-desconhecido",
+   "method": "POST",
+   "path": "/plan/lookup",
+   "json": {
+    "paths": [],
+    "extra": 1
+   },
+   "status": 422,
+   "fields": [
+    "extra"
+   ]
+  }
+ ],
+ "queries": [
+  {
+   "name": "vigentes-limit-acima-do-teto",
+   "method": "GET",
+   "path": "/current?sources=$source&limit=60000",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "limit"
+     ],
+     "type": "less_than_equal"
+    }
+   ]
+  },
+  {
+   "name": "vigentes-limit-zero",
+   "method": "GET",
+   "path": "/current?sources=$source&limit=0",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "limit"
+     ],
+     "type": "greater_than_equal"
+    }
+   ]
+  },
+  {
+   "name": "vigentes-limit-texto",
+   "method": "GET",
+   "path": "/current?sources=$source&limit=muitos",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "limit"
+     ],
+     "type": "int_parsing"
+    }
+   ]
+  },
+  {
+   "name": "vigentes-view-invalida",
+   "method": "GET",
+   "path": "/current?sources=$source&view=x",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "view"
+     ],
+     "type": "string_pattern_mismatch"
+    }
+   ]
+  },
+  {
+   "name": "vigentes-with-invalido",
+   "method": "GET",
+   "path": "/current?sources=$source&with=x",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "with"
+     ],
+     "type": "string_pattern_mismatch"
+    }
+   ]
+  },
+  {
+   "name": "vigentes-signature-longa",
+   "method": "GET",
+   "path": "/current?sources=$source&signature=$long129",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "signature"
+     ],
+     "type": "string_too_long"
+    }
+   ]
+  },
+  {
+   "name": "vigentes-after-longo",
+   "method": "GET",
+   "path": "/current?sources=$source&after=$long4097",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "after"
+     ],
+     "type": "string_too_long"
+    }
+   ]
+  },
+  {
+   "name": "vigentes-sources-ausente",
+   "method": "GET",
+   "path": "/current",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "sources"
+     ],
+     "type": "missing"
+    }
+   ]
+  },
+  {
+   "name": "vigentes-sources-vazio",
+   "method": "GET",
+   "path": "/current?sources=",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "sources"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "vigentes-sources-so-virgulas",
+   "method": "GET",
+   "path": "/current?sources=,,",
+   "status": 422,
+   "detail": "sources vazio"
+  },
+  {
+   "name": "vigentes-sources-acima-de-2000",
+   "method": "GET",
+   "path": "/current?sources=$long2001",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "sources"
+     ],
+     "type": "string_too_long"
+    }
+   ]
+  },
+  {
+   "name": "vigentes-sources-com-nul",
+   "method": "GET",
+   "path": "/current?sources=a%00b",
+   "status": 422,
+   "detail": "sources: não pode conter o caractere NUL (\\x00).",
+   "divergence": {
+    "portal_status": 500,
+    "motivo": "o portal responde 500 (o Postgres recusa NUL) onde o contrato manda 422; o embutido recusa com 422"
+   }
+  },
+  {
+   "name": "vigentes-da-fonte-limit-zero",
+   "method": "GET",
+   "path": "/sources/$source/current?limit=0",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "limit"
+     ],
+     "type": "greater_than_equal"
+    }
+   ]
+  },
+  {
+   "name": "vigentes-da-fonte-view-invalida",
+   "method": "GET",
+   "path": "/sources/$source/current?view=x",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "view"
+     ],
+     "type": "string_pattern_mismatch"
+    }
+   ]
+  },
+  {
+   "name": "plano-da-fonte-com-nul",
+   "method": "GET",
+   "path": "/sources/a%00b/plan",
+   "status": 422,
+   "detail": "source_id: não pode conter o caractere NUL (\\x00).",
+   "divergence": {
+    "portal_status": 500,
+    "motivo": "o portal responde 500 (o Postgres recusa NUL) onde o contrato manda 422; o embutido recusa com 422"
+   }
+  },
+  {
+   "name": "plano-entre-fontes-vazio",
+   "method": "GET",
+   "path": "/plan?sources=",
+   "status": 422,
+   "detail": "sources vazio"
+  },
+  {
+   "name": "ultima-versao-sem-fonte",
+   "method": "GET",
+   "path": "/versions/latest",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "source_id"
+     ],
+     "type": "missing"
+    }
+   ]
+  },
+  {
+   "name": "ultima-versao-fonte-vazia",
+   "method": "GET",
+   "path": "/versions/latest?source_id=",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "source_id"
+     ],
+     "type": "string_too_short"
+    }
+   ]
+  },
+  {
+   "name": "orfaos-limit-zero",
+   "method": "GET",
+   "path": "/orphans?limit=0",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "limit"
+     ],
+     "type": "greater_than_equal"
+    }
+   ]
+  },
+  {
+   "name": "orfaos-after-longo",
+   "method": "GET",
+   "path": "/orphans?after=$long4097",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "after"
+     ],
+     "type": "string_too_long"
+    }
+   ]
+  },
+  {
+   "name": "concessoes-all-invalido",
+   "method": "GET",
+   "path": "/leases?all=talvez",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "all"
+     ],
+     "type": "bool_parsing"
+    }
+   ]
+  },
+  {
+   "name": "soltar-sem-holder",
+   "method": "DELETE",
+   "path": "/leases/nome",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "holder"
+     ],
+     "type": "missing"
+    }
+   ]
+  },
+  {
+   "name": "soltar-com-nul-no-holder",
+   "method": "DELETE",
+   "path": "/leases/nome?holder=a%00b",
+   "status": 422
+  },
+  {
+   "name": "execucao-uuid-invalido-no-caminho",
+   "method": "GET",
+   "path": "/runs/nao-e-uuid",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "path",
+      "run_uid"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "exclusoes-limit-acima-do-teto",
+   "method": "GET",
+   "path": "/exclusions?limit=1001",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "limit"
+     ],
+     "type": "less_than_equal"
+    }
+   ]
+  },
+  {
+   "name": "exclusoes-offset-negativo",
+   "method": "GET",
+   "path": "/exclusions?offset=-1",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "offset"
+     ],
+     "type": "greater_than_equal"
+    }
+   ]
+  },
+  {
+   "name": "exclusoes-tipo-invalido",
+   "method": "GET",
+   "path": "/exclusions?kind=x",
+   "status": 422,
+   "errors": [
+    {
+     "loc": [
+      "query",
+      "kind"
+     ],
+     "type": "string_pattern_mismatch"
+    }
+   ]
+  }
+ ],
+ "routes": [
+  {
+   "name": "rota-inexistente",
+   "method": "GET",
+   "path": "/nao-existe",
+   "status": 404,
+   "problem": "not-found"
+  },
+  {
+   "name": "rota-inexistente-fora-do-prefixo",
+   "method": "GET",
+   "path": "/runs",
+   "prefix": "/outro",
+   "status": 404,
+   "problem": "not-found",
+   "divergence": {
+    "portal_status": 404,
+    "motivo": "fora do prefixo da API o portal responde com a página HTML 404 do site; o embutido, com Problem Details"
+   }
+  },
+  {
+   "name": "metodo-inexistente-em-runs",
+   "method": "DELETE",
+   "path": "/runs",
+   "status": 405,
+   "problem": "method-not-allowed",
+   "allow": "POST"
+  },
+  {
+   "name": "metodo-inexistente-em-concessao",
+   "method": "POST",
+   "path": "/leases/x",
+   "status": 405,
+   "problem": "method-not-allowed",
+   "allow": "DELETE, PUT",
+   "divergence": {
+    "portal_status": 405,
+    "portal_allow": "PUT",
+    "motivo": "o portal lista só PUT em Allow (o Starlette usa a primeira rota do caminho); o embutido lista as duas, DELETE e PUT"
+   }
+  },
+  {
+   "name": "metodo-inexistente-em-vigentes",
+   "method": "POST",
+   "path": "/current",
+   "status": 405,
+   "problem": "method-not-allowed",
+   "allow": "GET"
+  },
+  {
+   "name": "metodo-inexistente-em-lote",
+   "method": "GET",
+   "path": "/batch",
+   "status": 405,
+   "problem": "method-not-allowed",
+   "allow": "POST"
+  }
+ ]
+}

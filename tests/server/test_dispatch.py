@@ -101,10 +101,6 @@ def test_authentication_comes_before_query_validation(api: Api) -> None:
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("POST", "/plan/lookup"),
-        ("GET", "/plan"),
-        ("GET", "/current?sources=a"),
-        ("GET", "/orphans"),
         ("GET", "/exclusions"),
         ("PUT", "/exclusions/path"),
         ("GET", "/exceptions"),

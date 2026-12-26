@@ -3,8 +3,8 @@
 Cada pedido vira ``(método, alvo, status, cabeçalhos escolhidos, corpo)``. Só o que é
 volátil é mascarado: datas gravadas pelo servidor (viram o formato, com um ``9`` no
 lugar de cada dígito, de modo que a presença da fração e o sufixo ``Z`` continuam
-comparados), identificadores numéricos de versão e de execução, assinaturas e o
-``ETag``. Os nomes de fonte, os UUIDs e os SHA-256 do teste são aleatórios por alvo e
+comparados), identificadores numéricos de versão e de execução, assinaturas, o resumo das
+exceções (que cobre ``criado_em``) e o ``ETag``. Os nomes de fonte, os UUIDs e os SHA-256 do teste são aleatórios por alvo e
 viram marcadores numerados pela ordem em que aparecem. O resto é comparado por
 igualdade exata, com as datas como texto.
 """
@@ -31,19 +31,26 @@ VOLATILE_DATES = frozenset(
         "renewed_at",
         "expires_at",
         "created_at",
+        "criado_em",
         "last_seen_at",
     }
 )
 #: Identificadores numéricos atribuídos pelo servidor.
 VOLATILE_IDS = frozenset({"id", "version_id"})
 #: Assinaturas do plano (dependem do conteúdo, que é aleatório por alvo).
-VOLATILE_SIGNATURES = frozenset({"signature", "next_signature"})
+VOLATILE_SIGNATURES = frozenset({"signature", "next_signature", "drive_token"})
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 _DIGIT = re.compile(r"\d")
 #: A posição do caractere inválido no erro de UUID muda entre versões do pydantic-core.
 _UUID_AT = re.compile(r"(found `.` at )\d+")
+#: Instante com deslocamento escrito no texto de um ``detail`` (o 409 da concessão):
+#: o portal o escreve no fuso da sessão do Postgres (do ambiente), o servidor embutido
+#: em UTC. O instante é o mesmo; o texto não, e a diferença é de ambiente.
+_INSTANT_IN_TEXT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?[+-]\d\d:\d\d")
+#: Prefixo de assinatura (16 hexadecimais e reticências) no ``detail`` do 412.
+_SIGNATURE_IN_TEXT = re.compile(r"(?<![0-9a-f])[0-9a-f]{16}(?=\.\.\.)")
 _ETAG = re.compile(r'^(W/)?"[^"]*"$')
 
 
@@ -56,6 +63,8 @@ class Masker:
 
     def text(self, value: str) -> str:
         value = _UUID_AT.sub(r"\1<n>", value)
+        value = _INSTANT_IN_TEXT.sub("<instante>", value)
+        value = _SIGNATURE_IN_TEXT.sub("<assinatura>", value)
         for number, name in enumerate(self.names):
             value = value.replace(name, f"<fonte{number}>")
         value = _UUID.sub(lambda m: self._mark("uuid", m.group(0)), value)
@@ -70,7 +79,11 @@ class Masker:
 
 def _walk(value: Any, masker: Masker, key: str | None = None) -> Any:
     if isinstance(value, dict):
-        return {masker.text(k): _walk(v, masker, k) for k, v in value.items()}
+        walked = {masker.text(k): _walk(v, masker, k) for k, v in value.items()}
+        if "active_count" in walked and "sha256" in walked:
+            # Resumo das exceções: o hash cobre ``criado_em``, que é do servidor.
+            walked["sha256"] = "<resumo>"
+        return walked
     if isinstance(value, list):
         return [_walk(v, masker, key) for v in value]
     if isinstance(value, str):

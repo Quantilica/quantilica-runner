@@ -88,8 +88,14 @@ class Api:
         headers: Mapping[str, str] | None = None,
         raw: bytes | None = None,
         prefix: str = API_PREFIX,
+        record: bool = True,
     ) -> Resp:
-        """``key=""`` usa a chave do alvo, ``key=None`` não envia credencial."""
+        """``key=""`` usa a chave do alvo, ``key=None`` não envia credencial.
+
+        ``record=False`` deixa a troca fora da comparação entre alvos: serve às
+        listagens globais (exclusões, concessões), que no portal reaproveitado
+        trazem o estado de outros testes.
+        """
         sent = dict(headers or {})
         token = self.key if key == "" else key
         if token is not None:
@@ -102,7 +108,8 @@ class Api:
         target = prefix + path
         reply = self.client.request(method, target, headers=sent, content=payload)
         resp = Resp(reply.status_code, reply.headers, reply.content)
-        self.log.append(Exchange(method, target, resp))
+        if record:
+            self.log.append(Exchange(method, target, resp))
         return resp
 
     def get(self, path: str, **kw: Any) -> Resp:

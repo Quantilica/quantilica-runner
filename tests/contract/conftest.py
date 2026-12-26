@@ -70,8 +70,12 @@ def url_target() -> tuple[str, str]:
 
 @pytest.fixture
 def names() -> list[str]:
-    """Quatro nomes de fonte aleatórios; a chave do alvo coleta todos."""
-    return [f"t{uuid.uuid4().hex[:10]}" for _ in range(4)]
+    """Quatro nomes de fonte aleatórios; a chave do alvo coleta todos.
+
+    Em ordem alfabética: os vigentes saem ordenados por caminho, e o caminho começa
+    pela fonte, de modo que a ordem dos resultados não dependa do sorteio.
+    """
+    return sorted(f"t{uuid.uuid4().hex[:10]}" for _ in range(4))
 
 
 @pytest.fixture

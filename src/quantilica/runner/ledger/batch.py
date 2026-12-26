@@ -680,11 +680,12 @@ def _conferir_escopo(
     caminho não basta: inserir conteúdo novo ali não toca a versão alheia."""
     pares = list(dict.fromkeys((i.original_path, i.sha256) for i in items))
     rows = conn.execute(
-        "SELECT DISTINCT source_id FROM file_version WHERE"
-        " (verified = 1 AND EXISTS (SELECT 1 FROM json_each(?1) AS p"
-        "   WHERE json_extract(p.value, '$[0]') = original_path"
-        "   AND json_extract(p.value, '$[1]') = sha256))"
-        " OR event_id IN (SELECT value FROM json_each(?2))",
+        "SELECT fv.source_id FROM json_each(?1) AS p"
+        " JOIN file_version fv ON fv.original_path = json_extract(p.value, '$[0]')"
+        "   AND fv.sha256 = json_extract(p.value, '$[1]') AND fv.verified = 1"
+        " UNION"
+        " SELECT source_id FROM file_version"
+        " WHERE event_id IN (SELECT value FROM json_each(?2))",
         (
             _json([[p, s] for p, s in pares]),
             _json([str(i.event_id) for i in items]),

@@ -282,13 +282,45 @@ def test_watchdog_release_resumes_what_it_froze(tmp_path: Path) -> None:
     assert not wd.frozen
 
 
-def test_watchdog_ignores_missing_measure(tmp_path: Path) -> None:
+def test_watchdog_without_measure_and_not_frozen_does_nothing(tmp_path: Path) -> None:
     tracker = StepTracker()
     tracker.add(ActiveStep(5, "a", True))
     kills: list = []
     wd = make_watchdog(tmp_path, tracker, FakeDf(None), FakeClock(), kills)
     wd.tick()
     assert kills == []
+    assert wd.notes == []
+
+
+def test_watchdog_resumes_when_the_measure_is_lost_while_frozen(
+    tmp_path: Path,
+) -> None:
+    clock = FakeClock()
+    deadline = Deadline(100, clock)
+    tracker = StepTracker()
+    tracker.add(ActiveStep(5, "coleta", True, deadline))
+    kills: list = []
+    abort = threading.Event()
+    wd = DiskWatchdog(
+        tmp_path,
+        tracker,
+        DiskLimits(pausa_max=60.0),
+        abort=abort,
+        free_fn=FakeDf(1 * GB, None),
+        clock=clock,
+        kill=lambda pid, sig: kills.append((pid, sig)),
+        list_descendants=lambda pid: [],
+    )
+    wd.tick()
+    assert wd.frozen and deadline.paused
+    clock.now += 10_000  # muito além do pausa_max, mas já sem medida
+    wd.tick()
+    assert not wd.frozen
+    assert not deadline.paused
+    assert deadline.restante() == 100  # a pausa não gastou o prazo
+    assert (5, signal.SIGCONT) in kills
+    assert len(wd.notes) == 1 and "sem medida" in wd.notes[0]
+    assert not abort.is_set()
 
 
 # ----------------------------------------------------- SIGSTOP/SIGCONT reais
@@ -358,7 +390,8 @@ def test_paused_step_does_not_spend_its_deadline_and_dies_when_aborted(
 ) -> None:
     """Passo real congelado pelo vigia: o prazo não corre e o aborto o encerra."""
     tracker = StepTracker()
-    deadline = Deadline(3.0)
+    clock = FakeClock()
+    deadline = Deadline(3.0, clock)
     abort = threading.Event()
     df = FakeDf(1 * GB)
     wd = DiskWatchdog(
@@ -388,7 +421,8 @@ def test_paused_step_does_not_spend_its_deadline_and_dies_when_aborted(
         assert wd.frozen
         pid = tracker.active()[0].pid
         assert wait_for(lambda: state(pid) == "T")
-        time.sleep(4.5)  # passa do prazo de 3 s: pausado, não estoura
+        clock.now += 1000  # passa do prazo de 3 s: pausado, não estoura
+        time.sleep(0.5)
         assert thread.is_alive()
         assert not deadline.expired()
         abort.set()

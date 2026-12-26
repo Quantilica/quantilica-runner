@@ -168,7 +168,8 @@ class DiskWatchdog:
     depender de grupo ou sessão) e repete a cada ciclo para pegar processos novos.
     Passos ``pausable=False`` ficam de fora. Ao alcançar a retomada envia ``SIGCONT``.
     Pausa contínua de ``pausa_max`` acorda tudo e levanta ``abort`` (a rodada sai 75
-    com ``aborto_disco``). ``tick`` faz um ciclo e é o que os testes chamam; ``start``
+    com ``aborto_disco``). Sem medida com a árvore congelada, retoma e anota o motivo
+    em ``notes``. ``tick`` faz um ciclo e é o que os testes chamam; ``start``
     roda ``tick`` numa thread a cada ``intervalo``.
     """
 
@@ -199,6 +200,8 @@ class DiskWatchdog:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self.aborted_by_disk = False
+        #: Motivos de retomadas que não vieram de espaço recuperado.
+        self.notes: list[str] = []
 
     @property
     def frozen(self) -> bool:
@@ -236,6 +239,15 @@ class DiskWatchdog:
         """Um ciclo: mede o disco e congela, mantém, retoma ou aborta."""
         free = self._free(self.path)
         if free is None:
+            # Sem medida não há como saber se o disco voltou nem por quanto tempo
+            # esperar: com a árvore congelada, o seguro é retomá-la e devolver o prazo.
+            with self._lock:
+                if self._since is not None:
+                    self._resume()
+                    self.notes.append(
+                        "[Aviso] sem medida do espaço livre com a árvore congelada: "
+                        "retomada"
+                    )
             return
         with self._lock:
             lim = self.limits

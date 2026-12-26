@@ -358,6 +358,13 @@ def request_for(
             state.snapshot.contratos() if state else None,
             snapshot.contratos(), True,
         )  # fmt: skip
+    if decision.kind == "rebuild" and decision.origin == "autorizada" and state:
+        # A confirmação na linha de comando precisa sobreviver a uma reconstrução
+        # interrompida: a rodada seguinte não traz a opção.
+        return RebuildRequest(
+            _utc(now()), "contrato", state.snapshot.contratos(),
+            snapshot.contratos(), True,
+        )  # fmt: skip
     if decision.kind == "rebuild_pending" and state is not None:
         return RebuildRequest(
             _utc(now()), "contrato", state.snapshot.contratos(),

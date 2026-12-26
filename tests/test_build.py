@@ -242,6 +242,24 @@ def test_a_pending_decision_does_not_erase_an_authorization(folders: Folders) ->
     assert request.autorizada
 
 
+def test_confirmed_rebuild_survives_an_interruption(folders: Folders) -> None:
+    antes, depois = snap(2), snap(3)
+    report = view()
+    state = state_for(report, antes)
+    first = decide(state, report, depois, 1, Flags())
+    build.store_request(folders, SOURCE, first, state, depois)
+    assert first.kind == "rebuild_pending"
+    confirmed = decide(state, report, depois, 1, Flags(confirm=True))
+    assert confirmed.kind == "rebuild"
+    build.store_request(folders, SOURCE, confirmed, state, depois)
+    # a rodada seguinte já não traz a opção
+    request = build.load_rebuild_request(folders, SOURCE)
+    assert request is not None
+    assert request.autorizada
+    again = decide(state, report, depois, 1, Flags(request=request))
+    assert again.kind == "rebuild"
+
+
 # --- aprovação estrita ------------------------------------------------------------
 
 

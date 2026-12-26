@@ -379,7 +379,9 @@ def test_timeout_start_adds_conversion_wait_and_build_timeout(tmp_path: Path) ->
         base + cfg.limites.espera["cpu-analysis"] + 5 * 3600
     )
     props = unit_properties(cfg, "rtn", meminfo=meminfo())
-    assert props["TimeoutStartSec"] == str(int(base + cfg.limites.espera["cpu-analysis"] + 18000))
+    assert props["TimeoutStartSec"] == str(
+        int(base + cfg.limites.espera["cpu-analysis"] + 18000)
+    )
 
 
 def test_converter_only_source_does_not_wait_for_collection(tmp_path: Path) -> None:

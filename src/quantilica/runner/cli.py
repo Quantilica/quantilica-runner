@@ -170,7 +170,7 @@ def run_command(
         config_path=config_path,
     )
     folder: Path | None = None
-    before: set[str] = set()
+    before: dict[str, tuple[int, int]] = {}
     try:
         source_id = resolve_source(fonte).id
     except Exception:  # fonte desconhecida: o run_source dá a mensagem e o 78

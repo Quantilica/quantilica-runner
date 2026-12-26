@@ -186,11 +186,11 @@ def _memory_max(
 def timeout_start_seconds(cfg: RunnerConfig, source: SourceConfig) -> int | None:
     """``TimeoutStartSec`` em segundos, ou ``None`` para ``infinity``.
 
-    Soma tudo o que a rodada pode esperar: fila do slot de coleta, espera por disco,
-    o ``timeout`` da fonte (mais o dobro de ``disco_pausa_max``: a espera da largada
-    e a cota de pausas do vigia durante a coleta), a drenagem do stream e a margem do fim; para a fonte que
-    converte, também a fila do slot de conversão e o ``timeout_build``. Qualquer
-    parcela sem limite torna a soma infinita.
+    Soma tudo o que a rodada pode esperar: fila do slot de coleta, o ``timeout`` da
+    fonte, o dobro de ``disco_pausa_max`` (a espera por disco na largada e a cota de
+    pausas do vigia durante a coleta), a drenagem do stream e a margem do fim; para a
+    fonte que converte, também a fila do slot de conversão e o ``timeout_build``.
+    Qualquer parcela sem limite torna a soma infinita.
     """
     total = float(END_MARGIN_SECONDS)
     if "coletar" in source.papel:

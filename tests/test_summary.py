@@ -86,20 +86,36 @@ def test_exit_constants() -> None:
     assert exitcodes.signal_exit(signal.SIGTERM) == 143
 
 
+def test_exit_codes_are_an_int_enum_and_results_are_the_documented_words() -> None:
+    assert issubclass(exitcodes.ExitCode, int)
+    assert exitcodes.ExitCode(124) is exitcodes.ExitCode.TIMEOUT
+    assert int(exitcodes.ExitCode.NOT_RUN) == 75
+    assert exitcodes.RESULTS == (
+        "ok",
+        "parcial",
+        "falhou",
+        "timeout",
+        "pulada",
+        "adiada",
+        "interrompida",
+        "pendente_confirmacao",
+    )
+
+
 @pytest.mark.parametrize(
     ("code", "result"),
     [
         (0, "ok"),
-        (1, "falha"),
-        (2, "falha"),
+        (1, "falhou"),
+        (2, "falhou"),
         (3, "parcial"),
-        (20, "reconstrucao"),
+        (20, "pendente_confirmacao"),
         (75, "adiada"),
-        (78, "config"),
-        (124, "tempo_limite"),
+        (78, "falhou"),
+        (124, "timeout"),
         (130, "interrompida"),
         (143, "interrompida"),
-        (99, "falha"),
+        (99, "falhou"),
     ],
 )
 def test_result_of(code: int, result: str) -> None:
@@ -203,7 +219,7 @@ def test_history_appends_one_line_per_round(tmp_path: Path) -> None:
     record(folders, _summary("u2", exit_code=1), now=now)
     lines = folders.history.read_text().splitlines()
     assert [json.loads(x)["run_uid"] for x in lines] == ["u1", "u2"]
-    assert json.loads(lines[1])["resultado"] == "falha"
+    assert json.loads(lines[1])["resultado"] == "falhou"
 
 
 def test_history_rotates_by_year(tmp_path: Path) -> None:

@@ -343,7 +343,7 @@ class StepHandle:
         self._child = child
         self._start = start
         self._log_path = log_path
-        self._graceful = graceful
+        self._graceful: Literal["group", "leader"] = graceful
         self._grace = grace_seconds
         self._deadline = deadline
         self._interrupted = interrupted

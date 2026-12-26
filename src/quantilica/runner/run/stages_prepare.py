@@ -273,6 +273,16 @@ def _adopt_run_uid(ctx: RoundContext, run_uid: str) -> None:
         old.unlink()
 
 
+def _collection_done(ctx: RoundContext) -> bool:
+    """A rodada retomada já tem coleta e registro prontos: não precisa do slot."""
+    if not ctx.resumed:
+        return False
+    return all(
+        ctx.previous_records.get(name, {}).get("estado") == "ok"
+        for name in ("coleta", "registro")
+    )
+
+
 def stage_trava(ctx: RoundContext) -> StageResult:
     """Trava da fonte, decisão de retomada e slot do pool de coleta."""
     cfg, source, folders, services = ctx.cfg, ctx.source, ctx.folders, ctx.services
@@ -328,7 +338,7 @@ def stage_trava(ctx: RoundContext) -> StageResult:
     ctx.save()
 
     ctx.pool = _pool_of(ctx)
-    if "coletar" in ctx.roles:
+    if "coletar" in ctx.roles and not _collection_done(ctx):
 
         def queued() -> None:
             assert ctx.state is not None

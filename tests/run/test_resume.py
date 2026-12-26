@@ -185,3 +185,28 @@ def test_resume_after_a_finished_conversion_closes_the_ledger_run(
     )
     assert w.run() == 0
     assert w.ledger.closed_runs == [(OLD_UID, "success")]
+
+
+def test_resume_with_collection_done_does_not_take_a_collect_slot(
+    tmp_path: Path,
+) -> None:
+    from quantilica.runner.run.context import StageResult
+
+    held: list[Any] = []
+
+    def conversao(ctx: Any) -> StageResult:
+        held.append(ctx.slot)
+        return StageResult(0)
+
+    w = world(tmp_path, roles=("coletar", "converter"), stages={"conversao": conversao})
+    plant(
+        w,
+        papeis=["coletar", "converter"],
+        etapas={
+            "coleta": {"estado": "ok", "exit": 0},
+            "registro": {"estado": "ok", "exit": 0},
+            "conversao": {"estado": "executando"},
+        },
+    )
+    assert w.run() == 0
+    assert held == [None]

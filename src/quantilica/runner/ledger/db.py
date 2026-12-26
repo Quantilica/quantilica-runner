@@ -56,7 +56,9 @@ def translate_error(exc: BaseException) -> LedgerProblem:
         primary = code & 0xFF
         if primary in _BUSY:
             return service_unavailable(
-                "Banco ocupado; nada foi gravado. Repita a chamada.", retry_after=2
+                "Banco ocupado; nada foi gravado. Repita a chamada.",
+                retry_after=2,
+                title="Banco ocupado",
             )
         if primary in _ENVIRONMENT:
             return service_unavailable(_ENVIRONMENT[primary], retry_after=30)

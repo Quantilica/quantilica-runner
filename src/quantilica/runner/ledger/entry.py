@@ -71,14 +71,34 @@ def bad_request(detail: str) -> LedgerProblem:
     )
 
 
-def invalid(detail: str, **extra: Any) -> LedgerProblem:
-    """422: dados inválidos."""
+def invalid(
+    detail: str, *, title: str = "Dados inválidos", **extra: Any
+) -> LedgerProblem:
+    """422: dados inválidos (``title`` próprio no 422 de query e de caminho)."""
     return LedgerProblem(
         422,
         type="validation-error",
-        title="Dados inválidos",
+        title=title,
         detail=detail,
         **extra,
+    )
+
+
+class NulProblem(LedgerProblem):
+    """422 de NUL em texto de caminho ou de query.
+
+    No portal esse erro vem depois da validação do framework e do corpo; uma rota
+    que valida mais de uma coisa o adia com este tipo.
+    """
+
+
+def nul_problem(name: str) -> NulProblem:
+    """O 422 de NUL de ``name``."""
+    return NulProblem(
+        422,
+        type="validation-error",
+        title="Dados inválidos",
+        detail=f"{name}: não pode conter o caractere NUL (\\x00).",
     )
 
 
@@ -106,7 +126,7 @@ def batch_too_large(key: str, maximum: int, count: int) -> LedgerProblem:
 def no_nul(value: str, field_name: str) -> str:
     """Texto que vai ao banco não pode ter NUL (``length()`` e JSON o truncam)."""
     if "\x00" in value:
-        raise invalid(f"{field_name}: não pode conter o caractere NUL (\\x00).")
+        raise nul_problem(field_name)
     return value
 
 
@@ -218,25 +238,24 @@ def parse_params[M](
     """Valida parâmetros de query (``where="query"``) ou de caminho (``"path"``).
 
     O erro sai no formato do portal: 422 com ``errors`` de ``loc``, ``msg`` e
-    ``type``. NUL é a exceção: o portal o recusa por ``sem_nul``, com o formato
-    de erro de dados, e aqui também.
+    ``type``. NUL é a exceção: o portal o recusa por ``sem_nul``, depois da
+    validação do framework e com o formato de erro de dados; por isso só sai quando
+    não há outro erro de tipo ou de tamanho, e como ``NulProblem``.
     """
     try:
         return model.model_validate(dict(values))  # type: ignore[attr-defined]
     except ValueError as exc:
         raw_errors = _errors_of(exc)
-        for e in raw_errors:
-            if _NUL_MESSAGE.search(str(e.get("msg", ""))):
-                name = str(e["loc"][-1]) if e["loc"] else where
-                raise invalid(
-                    f"{name}: não pode conter o caractere NUL (\\x00)."
-                ) from exc
+        others = [e for e in raw_errors if not _NUL_MESSAGE.search(str(e["msg"]))]
+        if not others:
+            e = raw_errors[0]
+            raise nul_problem(str(e["loc"][-1]) if e["loc"] else where) from exc
         errors = [
             {
                 "loc": [where, *e["loc"]],
                 "msg": e["msg"],
                 "type": e["type"],
             }
-            for e in raw_errors
+            for e in others
         ]
-        raise invalid(QUERY_DETAIL, errors=errors) from exc
+        raise invalid(QUERY_DETAIL, title="Erro de validação", errors=errors) from exc

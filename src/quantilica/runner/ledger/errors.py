@@ -44,13 +44,17 @@ class LedgerProblem(Exception):
 
 
 def service_unavailable(
-    detail: str, *, retry_after: int = 2, **extra: Any
+    detail: str,
+    *,
+    retry_after: int = 2,
+    title: str = "Serviço indisponível",
+    **extra: Any,
 ) -> LedgerProblem:
     """503 com ``Retry-After``: o cliente guarda o evento e repete depois."""
     return LedgerProblem(
         503,
         type="service-unavailable",
-        title="Serviço indisponível",
+        title=title,
         detail=detail,
         headers={"Retry-After": str(retry_after)},
         **extra,
@@ -62,8 +66,8 @@ def internal_error() -> LedgerProblem:
     return LedgerProblem(
         500,
         type="internal-error",
-        title="Erro interno",
-        detail="Erro interno do servidor.",
+        title="Erro interno do servidor",
+        detail="Ocorreu um erro inesperado. Tente novamente mais tarde.",
     )
 
 

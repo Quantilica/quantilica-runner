@@ -70,9 +70,13 @@ def test_no_credential_is_401_and_bad_one_is_403(api: Api) -> None:
     assert resp.status == 401
     assert resp.problem_type == "unauthorized"
     assert resp.headers["WWW-Authenticate"] == "Bearer"
+    assert resp.json["title"] == "Não autorizado"
+    assert resp.json["detail"] == "Header de autorização ausente."
     bad = api.get("/leases", key="qrk1.00000000.segredo")
     assert bad.status == 403
     assert bad.problem_type == "forbidden"
+    assert bad.json["title"] == "Acesso negado"
+    assert bad.json["detail"] == "Chave de API administrativa inválida."
 
 
 def test_no_keys_registered_is_503(db_path: str) -> None:
@@ -80,7 +84,13 @@ def test_no_keys_registered_is_503(db_path: str) -> None:
     status, headers, body = server.handle("GET", "/api/v2/admin/ingest/leases", {})
     assert status == 503
     assert json.loads(body)["type"] == PROBLEM_BASE + "admin-api-not-configured"
-    assert headers["Retry-After"] == "30"
+    assert "Retry-After" not in headers
+    problem = json.loads(body)
+    assert problem["title"] == "API administrativa indisponível"
+    assert problem["detail"] == (
+        "Rotas administrativas da API estão desabilitadas: "
+        "chave de administração não configurada."
+    )
 
 
 def test_authentication_comes_before_query_validation(api: Api) -> None:

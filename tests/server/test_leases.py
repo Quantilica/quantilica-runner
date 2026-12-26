@@ -304,3 +304,42 @@ def test_revoked_key_cannot_use_leases(
 ) -> None:
     HostKeys(db_path, clock=clock).revoke(key_a.split(".")[1])
     assert _acquire(api).status == 403
+
+
+def test_query_and_path_422_use_the_framework_title_and_types(api: Api) -> None:
+    resp = api.get("/leases?all=xyz")
+    assert resp.status == 422
+    assert resp.json["title"] == "Erro de validação"
+    assert resp.json["detail"] == "Um ou mais parâmetros da requisição são inválidos."
+    empty = api.delete(f"/leases/{NAME}?holder=")
+    assert empty.json["title"] == "Erro de validação"
+    assert empty.json["errors"][0]["type"] == "string_too_short"
+    assert empty.json["errors"][0]["msg"] == "String should have at least 1 character"
+    long = api.delete(f"/leases/{NAME}?holder=" + "x" * 257)
+    assert long.json["errors"][0]["type"] == "string_too_long"
+    # O 422 de corpo continua com o título do portal para os dados.
+    body = _acquire(api, name="outra", ttl_seconds=7201)
+    assert body.json["title"] == "Dados inválidos"
+
+
+def test_delete_validates_the_query_before_the_nul_of_the_name(api: Api) -> None:
+    resp = api.delete("/leases/a%00b?holder=")
+    assert resp.status == 422
+    assert resp.json["title"] == "Erro de validação"
+    assert resp.json["errors"][0]["loc"] == ["query", "holder"]
+
+
+def test_delete_nul_in_name_comes_before_nul_in_holder(api: Api) -> None:
+    resp = api.delete("/leases/a%00b?holder=c%00d")
+    assert resp.status == 422
+    assert resp.json["detail"].startswith("name:")
+    assert api.delete("/leases/ok?holder=c%00d").json["detail"].startswith("holder:")
+
+
+def test_renew_validates_the_body_before_the_nul_of_the_name(api: Api) -> None:
+    resp = api.put("/leases/a%00b", {})
+    assert resp.status == 422
+    assert "holder" in resp.json["detail"]
+    nul = api.put("/leases/a%00b", {"holder": "h"})
+    assert nul.status == 422
+    assert nul.json["detail"].startswith("name:")

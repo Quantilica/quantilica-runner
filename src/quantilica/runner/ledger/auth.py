@@ -247,6 +247,7 @@ def record_denial(
     target_type: str,
     target_id: str,
     details: dict[str, object] | None = None,
+    declared: str | None = None,
 ) -> None:
     """Grava em ``audit`` uma recusa (ex.: ``PATCH`` de outra chave).
 
@@ -255,11 +256,12 @@ def record_denial(
     """
     conn.execute(
         "INSERT INTO audit (at, key_id, actor, declared, action, target_type,"
-        " target_id, details) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)",
+        " target_id, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (
             to_db(clock.now()),
             caller.key_id,
             caller.name,
+            declared,
             action,
             target_type,
             target_id,

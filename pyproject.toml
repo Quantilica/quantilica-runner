@@ -50,6 +50,10 @@ url = "https://index.quantilica.com/simple/"
 name = "pypi"
 url = "https://pypi.org/simple/"
 
+# PROVISÓRIO: sai antes do primeiro release. O contrato do ledger ainda não tem release do core.
+[tool.uv.sources]
+quantilica-core = { path = "../.worktrees/runner-contrato-core", editable = true }
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["-p", "no:cacheprovider"]

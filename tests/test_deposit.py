@@ -16,6 +16,7 @@ from quantilica.runner import deposit as deposit_module
 from quantilica.runner.deposit import (
     Deposit,
     DepositConflict,
+    DepositError,
     DepositLinkError,
     registro_of,
     sidecar_of,
@@ -429,3 +430,90 @@ def test_audit_ignores_auxiliary_files(bruto: Path) -> None:
     (objeto.parent / ".tmp-1-abcd-x").write_bytes(b"lixo")
     result = dep.audit(SOURCE, {objeto.name[:64]: 8})
     assert result.objects == 1
+
+
+# --- conteúdo trocado, inode trocado, caminhos, symlink ---------------------------
+
+
+def test_store_refuses_a_raw_swapped_after_the_hash(bruto: Path) -> None:
+    raw = make_raw(bruto, "x.csv", b"BBBB")
+    dep = Deposit(bruto)
+    with pytest.raises(DepositConflict):
+        dep.store(raw, f"{SOURCE}/x.csv", sha(b"AAAA"))
+    assert not os.path.lexists(dep.object_path(f"{SOURCE}/x.csv", sha(b"AAAA")))
+
+
+def test_verify_notices_a_replaced_inode_with_same_size_mode_and_date(
+    bruto: Path,
+) -> None:
+    content = b"original"
+    dep, objeto = stored_object(bruto, content)
+    info = os.stat(objeto)
+    other = objeto.with_name("substituto")
+    other.write_bytes(b"adultera")
+    os.chmod(other, 0o444)
+    os.utime(other, ns=(info.st_atime_ns, info.st_mtime_ns))
+    os.replace(other, objeto)
+    result = dep.verify(objeto, registro_of(objeto), 8, sha(content))
+    assert result.status == "adulterado"
+    assert result.rehashed
+
+
+def test_verify_accepts_a_restored_inode_with_intact_content(bruto: Path) -> None:
+    content = b"original"
+    dep, objeto = stored_object(bruto, content)
+    info = os.stat(objeto)
+    other = objeto.with_name("copia")
+    other.write_bytes(content)
+    os.chmod(other, 0o444)
+    os.utime(other, ns=(info.st_atime_ns, info.st_mtime_ns))
+    os.replace(other, objeto)
+    result = dep.verify(objeto, registro_of(objeto), 8, sha(content))
+    assert result.status == "ok"
+    assert result.rehashed
+    assert dep.verify(objeto, registro_of(objeto), 8, sha(content)).rehashed is False
+
+
+def test_a_resent_batch_keeps_the_sidecar_of_the_old_version(bruto: Path) -> None:
+    dep = Deposit(bruto)
+    raw = make_raw(bruto, "x.csv", b"v1", manifest=b'{"v": 1}')
+    stored = dep.store(raw, f"{SOURCE}/x.csv", sha(b"v1"))
+    for name, data in (("x.csv", b"v2"), ("x.csv.manifest.json", b'{"v": 2}')):
+        tmp = raw.with_name("tmp")
+        tmp.write_bytes(data)
+        os.replace(tmp, raw.with_name(name))
+    dep.store(raw, f"{SOURCE}/x.csv", sha(b"v1"))
+    assert sidecar_of(stored.path, f"{SOURCE}/x.csv").read_bytes() == b'{"v": 1}'
+
+
+@pytest.mark.parametrize(
+    ("path", "digest"),
+    [
+        ("f/z.csv", "../../../ESC"),
+        ("f/z.csv", "A" * 64),
+        ("../z.csv", "a" * 64),
+        ("/etc/x", "a" * 64),
+        ("f/../z.csv", "a" * 64),
+        ("", "a" * 64),
+    ],
+)
+def test_the_deposit_refuses_paths_and_digests_that_escape(
+    bruto: Path, path: str, digest: str
+) -> None:
+    with pytest.raises(DepositError):
+        Deposit(bruto).object_path(path, digest)
+
+
+def test_a_symlink_object_is_tampered_and_not_adopted(bruto: Path) -> None:
+    content = b"conteudo"
+    raw = make_raw(bruto, "w.csv", content)
+    dep = Deposit(bruto)
+    objeto = dep.object_path(f"{SOURCE}/w.csv", sha(content))
+    objeto.parent.mkdir(parents=True)
+    os.symlink(raw, objeto)
+    assert dep.verify(objeto, registro_of(objeto), 8, sha(content)).status == (
+        "adulterado"
+    )
+    with pytest.raises(DepositConflict):
+        dep.store(raw, f"{SOURCE}/w.csv", sha(content))
+    assert os.path.islink(objeto)

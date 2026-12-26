@@ -52,6 +52,7 @@ _REFLINK_UNAVAILABLE = {
     errno.EPERM,
 }
 _OBJECT_NAME = re.compile(r"^[0-9a-f]{64}")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 _MANIFEST_NAME = re.compile(r"\.[0-9a-f]{8}\.manifest\.json$")
 
 Recurso = Literal["reflink", "copia", "recusar"]
@@ -168,6 +169,28 @@ def _read_registro(path: Path) -> dict[str, object] | None:
     return data
 
 
+def _check_identity(original_path: str, sha256: str) -> None:
+    """Recusa o que sairia de ``_versoes``: o depósito é uma interface pública."""
+    if not _SHA256.fullmatch(sha256):
+        raise DepositError(f"sha256 inválido: {sha256!r}")
+    parts = original_path.split("/")
+    if (
+        not original_path
+        or original_path.startswith("/")
+        or any(part in ("", ".", "..") for part in parts)
+        or "\x00" in original_path
+    ):
+        raise DepositError(f"caminho de origem inválido: {original_path!r}")
+
+
+def _moved(info: os.stat_result, record: Mapping[str, object]) -> bool:
+    """O objeto é outro inode que o registrado (registro antigo não diz: não conta)."""
+    ino, dev = record.get("ino"), record.get("dev")
+    if not isinstance(ino, int) or not isinstance(dev, int):
+        return False
+    return (info.st_ino, info.st_dev) != (ino, dev)
+
+
 def _write_registro(path: Path, data: Mapping[str, object]) -> None:
     tmp = _temp_beside(path)
     try:
@@ -203,6 +226,7 @@ class Deposit:
     # --- caminhos --------------------------------------------------------------
 
     def object_path(self, original_path: str, sha256: str) -> Path:
+        _check_identity(original_path, sha256)
         return self.bruto / versioned_path(original_path, sha256)
 
     def source_dir(self, source: str) -> Path:
@@ -228,15 +252,25 @@ class Deposit:
         objeto.parent.mkdir(parents=True, exist_ok=True)
         registro = registro_of(objeto)
         mode: StoreMode
+        fresh = False
         if os.path.lexists(objeto):
             mode = self._adopt_existing(objeto, registro, raw, sha256)
         else:
             try:
                 mode = self._place(raw, objeto)
+                fresh = True
             except FileExistsError:
                 mode = self._adopt_existing(objeto, registro, raw, sha256)
+        if fresh:
+            self._confirm_fresh(objeto, sha256)
         _drop_write(objeto)
-        sidecar = self._link_sidecar(raw, objeto, original_path)
+        sidecar = self._link_sidecar(
+            raw,
+            objeto,
+            original_path,
+            relink=fresh or self._is_same_version(raw, objeto),
+            sha256=sha256,
+        )
         info = os.stat(objeto)
         record = _read_registro(registro)
         paths = _paths_of(record)
@@ -249,6 +283,8 @@ class Deposit:
                 "sha256": sha256,
                 "size": info.st_size,
                 "mtime_ns": info.st_mtime_ns,
+                "dev": info.st_dev,
+                "ino": info.st_ino,
                 "registrado_em": (record or {}).get("registrado_em") or _now(),
                 "modo": (record or {}).get("modo") or mode,
                 "caminhos": sorted(paths),
@@ -256,11 +292,36 @@ class Deposit:
         )
         return StoredObject(objeto, mode, sha256, info.st_size, registro, sidecar)
 
+    @staticmethod
+    def _confirm_fresh(objeto: Path, sha256: str) -> None:
+        """Objeto recém-criado: o ``raw`` pode ter sido trocado depois do hash."""
+        found = sha256_file(objeto)
+        if found != sha256:
+            objeto.unlink(missing_ok=True)
+            raise DepositConflict(
+                f"o arquivo guardado tem o conteúdo {found}, não o {sha256} "
+                "declarado: o bruto mudou entre o hash e o depósito"
+            )
+
+    @staticmethod
+    def _is_same_version(raw: Path, objeto: Path) -> bool:
+        """O ``raw`` ainda é a versão do objeto (mesmo inode, ou cópia com a data)."""
+        try:
+            raw_info, info = os.stat(raw), os.stat(objeto)
+        except FileNotFoundError:
+            return False
+        return os.path.samestat(raw_info, info) or (
+            raw_info.st_size == info.st_size
+            and raw_info.st_mtime_ns == info.st_mtime_ns
+        )
+
     def _adopt_existing(
         self, objeto: Path, registro: Path, raw: Path, sha256: str
     ) -> StoreMode:
         """Objeto já presente: confere sem confiar só no tamanho."""
-        info = os.stat(objeto)
+        info = os.lstat(objeto)
+        if not stat.S_ISREG(info.st_mode):
+            raise DepositConflict(f"o objeto {objeto} não é um arquivo regular")
         try:
             same = os.path.samestat(info, os.stat(raw))
         except FileNotFoundError:
@@ -339,10 +400,28 @@ class Deposit:
             "mesmo sistema de arquivos ou use dados.recurso_deposito = 'copia'"
         )
 
-    def _link_sidecar(self, raw: Path, objeto: Path, original_path: str) -> Path | None:
-        """Liga o sidecar do bruto ao do caminho; refaz se o inode mudou."""
+    def _link_sidecar(
+        self,
+        raw: Path,
+        objeto: Path,
+        original_path: str,
+        *,
+        relink: bool = True,
+        sha256: str = "",
+    ) -> Path | None:
+        """Liga o sidecar do bruto ao do caminho; refaz se o inode mudou.
+
+        Com ``relink`` falso o ``raw`` já é de outra versão e seu sidecar descreve
+        outro conteúdo: o do caminho, se existir, fica como está, e só se cria um
+        que falta quando o ``raw`` tem mesmo o conteúdo do objeto.
+        """
         source = raw_sidecar_of(raw)
         target = sidecar_of(objeto, original_path)
+        if not relink:
+            if os.path.lexists(target):
+                return target
+            if sha256_file(raw) != sha256:
+                return None
         try:
             source_info = os.stat(source)
         except FileNotFoundError:
@@ -379,7 +458,7 @@ class Deposit:
     ) -> Verification:
         """Confere o objeto contra o registro local e o que o ledger diz."""
         try:
-            info = os.stat(objeto)
+            info = os.lstat(objeto)
         except FileNotFoundError:
             return Verification("ausente", objeto, expected=ledger_sha)
         if not stat.S_ISREG(info.st_mode):
@@ -396,6 +475,7 @@ class Deposit:
             needs_hash = (
                 info.st_size != record["size"]
                 or info.st_mtime_ns != record["mtime_ns"]
+                or _moved(info, record)
                 or record["sha256"] != ledger_sha
             )
         if ledger_size is not None and info.st_size != ledger_size:
@@ -421,6 +501,8 @@ class Deposit:
             sha256=ledger_sha,
             size=after.st_size,
             mtime_ns=after.st_mtime_ns,
+            dev=after.st_dev,
+            ino=after.st_ino,
             registrado_em=base.get("registrado_em") or _now(),
             modo=base.get("modo") or "existente",
             caminhos=_paths_of(record),

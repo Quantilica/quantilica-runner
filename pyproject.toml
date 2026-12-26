@@ -1,0 +1,81 @@
+[project]
+name = "quantilica-runner"
+version = "0.1.0.dev0"
+description = "Cliente de operação público da Quantilica: ledger embutido e execução de rotinas"
+readme = "README.md"
+authors = [{ name = "Komesu, D.K.", email = "daniel@dkko.me" }]
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+keywords = ["quantilica", "runner", "ledger", "open-data", "brazil"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Typing :: Typed",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "quantilica-core[ledger-contract]>=0.40.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9.0",
+    "pyright>=1.1.380",
+    "pytest>=8.0.0",
+    "pytest-cov>=7.1",
+]
+
+[tool.hatch.build.targets.wheel]
+sources = ["src"]
+packages = ["src/quantilica"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+required-version = ">=0.9"
+
+# Índices: o uv procura em ordem e para no primeiro que tem o pacote. O índice
+# Quantilica vem antes do PyPI; o que ele não hospeda responde 404 e cai no PyPI.
+[[tool.uv.index]]
+name = "quantilica"
+url = "https://index.quantilica.com/simple/"
+
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple/"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-p", "no:cacheprovider"]
+markers = [
+  "contract: teste da suíte de contrato do ledger (roda contra cada alvo)",
+  "embedded_only: teste que só faz sentido contra o servidor embutido",
+  "slow: teste lento (volume sintético)",
+]
+
+[tool.coverage.run]
+source = ["src/quantilica/runner"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+
+[tool.pyright]
+typeCheckingMode = "basic"
+include = ["src"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]

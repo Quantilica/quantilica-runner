@@ -1,0 +1,27 @@
+# Testes do runner. Por ora só manual: a dependência do core com o contrato do
+# ledger ainda não tem release, e o executor do GitHub não alcança o checkout
+# local. Quando houver release, restaurar os gatilhos de push, PR e agendamento
+# e chamar o workflow compartilhado, como nos demais repositórios.
+name: Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Testes
+        run: uv run --group dev pytest

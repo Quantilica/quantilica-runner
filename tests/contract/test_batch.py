@@ -277,3 +277,55 @@ def test_the_unknown_run_of_a_batch_becomes_a_provisional_one(
 def test_nul_in_a_text_is_422(api: Api, source: str) -> None:
     resp = _send(api, item(source, "nul.csv", "nul", url="http://x/\u0000y"))
     assert resp.status == 422
+
+
+# --- ordem de gravação, desempate e fontes que dividem caminho ---------------------
+
+#: SHA-256 fixos, iguais nos dois alvos: a ordem entre eles decide o desempate.
+HIGH = "f" * 64
+LOW = "0" * 63 + "1"
+
+
+@pytest.mark.parametrize("high_first", [True, False])
+def test_same_instant_tie_is_broken_by_path_sha_order_not_by_item_order(
+    api: Api, source: str, high_first: bool
+) -> None:
+    path = f"{source}/dados/empate.csv"
+    high = item(
+        source, "empate.csv", "alto", observed_at=EARLY, sha256=HIGH, manifest={"k": 1}
+    )
+    low = item(
+        source, "empate.csv", "baixo", observed_at=EARLY, sha256=LOW, manifest={"k": 1}
+    )
+    high.update(verified=True, gdrive_path=path)
+    low.update(verified=True, gdrive_path=immutable(low))
+    _ok(api, *((high, low) if high_first else (low, high)))
+    current = api.get(f"/sources/{source}/current")
+    assert current.status == 200
+    assert [i["sha256"] for i in current.json["data"]] == [HIGH]
+    latest = api.get(f"/versions/latest?source_id={source}&dataset_id=dados")
+    assert latest.status == 200, latest.raw
+    assert latest.json["data"]["sha256"] == HIGH
+
+
+def test_reobservation_ignores_a_newer_version_of_another_source(
+    api: Api, source: str, other: str
+) -> None:
+    a = item(source, "x.csv", "a", verified=True, observed_at=EARLY)
+    path = a["original_path"]
+    b = item(other, "x.csv", "b", observed_at=MIDDLE, original_path=path)
+    _ok(api, a)
+    _ok(api, {**b, "verified": True, "gdrive_path": immutable(b)})
+    back = {**a, "event_id": uid(), "observed_at": LATE}
+    [r] = _ok(api, back)["results"]
+    assert (r["outcome"], r["reobserved"]) == ("duplicate", False)
+
+
+def test_new_content_on_a_path_shared_with_another_source_is_inserted(
+    api: Api, source: str, other: str
+) -> None:
+    a = item(source, "c.csv", "a", verified=True)
+    _ok(api, a)
+    b = item(other, "c.csv", "b", original_path=a["original_path"])
+    [r] = _ok(api, b)["results"]
+    assert (r["outcome"], r["verified"]) == ("inserted", False)

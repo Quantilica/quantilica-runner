@@ -181,3 +181,23 @@ def test_known_divergence_401_carries_www_authenticate(api: Api) -> None:
     lê. ``normalize.py`` não compara esse cabeçalho.
     """
     assert api.get("/leases", key=None).headers["WWW-Authenticate"] == "Bearer"
+
+
+@pytest.mark.known_divergence(
+    "o portal com o core antigo responde 500 (OverflowError no validador); o embutido, 422"
+)
+@pytest.mark.parametrize(
+    "value", ["0001-01-01T00:00:00+05:00", "9999-12-31T23:00:00-05:00"]
+)
+def test_date_with_offset_past_the_limits_is_422(
+    api: Api, target: str, source: str, value: str
+) -> None:
+    resp = api.post(
+        "/batch", {"items": [item(source, "x.csv", "x", last_modified=value)]}
+    )
+    if target == "url":
+        assert resp.status in (422, 500)
+        return
+    assert resp.status == 422, resp.raw
+    assert resp.problem_type == "validation-error"
+    assert resp.json["errors"][0]["index"] == 0

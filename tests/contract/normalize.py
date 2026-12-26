@@ -3,10 +3,11 @@
 Cada pedido vira ``(método, alvo, status, cabeçalhos escolhidos, corpo)``. Só o que é
 volátil é mascarado: datas gravadas pelo servidor (viram o formato, com um ``9`` no
 lugar de cada dígito, de modo que a presença da fração e o sufixo ``Z`` continuam
-comparados), identificadores numéricos de versão e de execução, assinaturas, o resumo das
-exceções (que cobre ``criado_em``) e o ``ETag``. Os nomes de fonte, os UUIDs e os SHA-256 do teste são aleatórios por alvo e
-viram marcadores numerados pela ordem em que aparecem. O resto é comparado por
-igualdade exata, com as datas como texto.
+comparados), assinaturas, o resumo das exceções (que cobre ``criado_em``) e o
+``ETag``. Os identificadores numéricos de versão e de execução, os nomes de fonte, os
+UUIDs e os SHA-256 aleatórios do teste viram marcadores numerados pela ordem em que
+aparecem, o que preserva a ordem relativa (``<v0>`` antes de ``<v1>``). O resto é
+comparado por igualdade exata, com as datas como texto.
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ class Masker:
     def __init__(self, names: list[str]) -> None:
         self.names = names
         self.seen: dict[str, str] = {}
+        self.ids: dict[tuple[str, int], str] = {}
 
     def text(self, value: str) -> str:
         value = _UUID_AT.sub(r"\1<n>", value)
@@ -69,6 +71,15 @@ class Masker:
             value = value.replace(name, f"<fonte{number}>")
         value = _UUID.sub(lambda m: self._mark("uuid", m.group(0)), value)
         return _SHA.sub(lambda m: self._mark("sha", m.group(0)), value)
+
+    def number(self, value: int, kind: str = "v") -> str:
+        """Identificador numérico como ``<v0>``, ``<v1>``... pela ordem de aparição:
+        o valor muda de um alvo para o outro, a ordem relativa não. Versões (``v``) e
+        execuções (``r``) têm numerações separadas: os contadores são independentes."""
+        if (kind, value) not in self.ids:
+            count = sum(1 for k, _ in self.ids if k == kind)
+            self.ids[(kind, value)] = f"<{kind}{count}>"
+        return self.ids[(kind, value)]
 
     def _mark(self, kind: str, found: str) -> str:
         if found not in self.seen:
@@ -80,6 +91,8 @@ class Masker:
 def _walk(value: Any, masker: Masker, key: str | None = None) -> Any:
     if isinstance(value, dict):
         walked = {masker.text(k): _walk(v, masker, k) for k, v in value.items()}
+        if "run_uid" in value and isinstance(value.get("id"), int):
+            walked["id"] = masker.number(value["id"], "r")
         if "active_count" in walked and "sha256" in walked:
             # Resumo das exceções: o hash cobre ``criado_em``, que é do servidor.
             walked["sha256"] = "<resumo>"
@@ -93,7 +106,7 @@ def _walk(value: Any, masker: Masker, key: str | None = None) -> Any:
             return "<assinatura>"
         return masker.text(value)
     if isinstance(value, int) and not isinstance(value, bool) and key in VOLATILE_IDS:
-        return "<id>"
+        return masker.number(value)
     return value
 
 

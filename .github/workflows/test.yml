@@ -1,27 +1,35 @@
-# Testes do runner. Por ora só manual: a dependência do core com o contrato do
-# ledger ainda não tem release, e o executor do GitHub não alcança o checkout
-# local. Quando houver release, restaurar os gatilhos de push, PR e agendamento
-# e chamar o workflow compartilhado, como nos demais repositórios.
+# Chama o workflow de testes compartilhado (Quantilica/.github). O que é próprio
+# deste repositório fica em `with:`; o resto (matriz reduzida no push/PR e completa
+# na tag e no agendamento, cache do uv, zizmor) vive lá.
 name: Test
 
 on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "41 8 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: false
-
-      - name: Testes
-        run: uv run --group dev pytest
+    uses: Quantilica/.github/.github/workflows/python-tests.yml@606e5da6a60b162811ca2ccca4e446b87cc3666c # python-tests.yml do Quantilica/.github
+    with:
+      python-versions: '["3.12","3.13","3.14"]'
+      coverage: true
+      pyright: blocking
+      pyright-with: true
+      timeout-minutes: 20
+      # PROVISÓRIO: o piso roda sem as fontes do `pyproject.toml`, e o contrato do
+      # ledger ainda não está em nenhum release do core. Volta a `blocking` junto
+      # com a saída de `[tool.uv.sources]`.
+      piso: "off"

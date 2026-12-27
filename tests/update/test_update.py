@@ -311,12 +311,19 @@ def test_refused_with_round_running(rig: Rig) -> None:
         while not marker.exists():
             assert time.monotonic() < deadline, "o filho não segurou a trava"
             time.sleep(0.02)
-        outcome = rig.update(LOCK_B)
+        assembled: list[Path] = []
+
+        def spy(uv: Uv, python: str, venv: Path, lock: Path) -> None:
+            assembled.append(venv)
+            fake_assemble(uv, python, venv, lock)
+
+        outcome = rig.update(LOCK_B, services=rig.services(assemble=spy))
     finally:
         assert child.stdin is not None
         child.stdin.close()
         child.wait(timeout=60)
     assert outcome.exit_code == 75
+    assert assembled == [], "a recusa deve vir antes de montar qualquer coisa"
     assert (rig.generations(), rig.current(), rig.history()) == before
 
 
@@ -862,3 +869,30 @@ def test_real_contract_change_asks_confirmation_and_rolls_back(
 def _write(path: Path, text: str) -> str:
     path.write_text(text, encoding="utf-8")
     return str(path)
+
+
+def test_a_generation_with_an_older_ledger_schema_is_refused(rig: Rig) -> None:
+    rig.schema = schema.SCHEMA_VERSION
+    first = rig.update(LOCK_A).generation
+    make_ledger(rig)
+    before = (rig.generations(), rig.current(), rig.history())
+    rig.schema = schema.SCHEMA_VERSION - 1
+    outcome = rig.update(LOCK_B)
+    assert outcome.exit_code == 1 and "esquema" in outcome.message
+    assert (rig.generations(), rig.current(), rig.history()) == before
+    assert rig.current() == first
+
+
+def test_the_authorization_is_recorded_before_the_swap(changing: Rig) -> None:
+    rig = changing
+    seen: list[bool] = []
+
+    def after() -> None:
+        seen.append(load_rebuild_request(rig.folders, "fk") is not None)
+        raise SystemExit(9)
+
+    hooks = UpdateHooks(after_swap=after)
+    with pytest.raises(SystemExit):
+        rig.update(LOCK_B, yes=True, services=rig.services(hooks=hooks))
+    assert seen == [True]
+    assert load_rebuild_request(rig.folders, "fk") is not None

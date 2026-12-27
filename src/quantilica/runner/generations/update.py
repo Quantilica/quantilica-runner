@@ -380,6 +380,23 @@ def _in_use(folders: Folders) -> GenerationInfo | None:
 # --- voltar ------------------------------------------------------------------------
 
 
+def _refuse_older_schema(folders: Folders, generation: str, schema: object) -> None:
+    """Recusa pôr em uso uma geração que entende um esquema menor que o do banco."""
+    version = ledger_user_version(folders.ledger_db)
+    if isinstance(schema, int) and version is not None and version > schema:
+        copy = newest_ledger_copy(folders.ledger_copies)
+        hint = (
+            f"restaure a cópia {copy.name} (em {folders.ledger_copies}) antes"
+            if copy
+            else "não há cópia do ledger; restaure uma de antes da migração"
+        )
+        raise _Exit(
+            EXIT_FAILED,
+            f"a geração {generation} entende o esquema {schema} do ledger e o banco "
+            f"está no {version}; {hint}",
+        )
+
+
 def _rollback(
     options: UpdateOptions, services: UpdateServices, folders: Folders
 ) -> UpdateOutcome:
@@ -392,20 +409,7 @@ def _rollback(
                 EXIT_NO_TARGET, "não há geração anterior usável para onde voltar"
             )
         info = read_generation(base, target)
-        schema = info.data.get("ledger_schema")
-        version = ledger_user_version(folders.ledger_db)
-        if isinstance(schema, int) and version is not None and version > schema:
-            copy = newest_ledger_copy(folders.ledger_copies)
-            hint = (
-                f"restaure a cópia {copy.name} (em {folders.ledger_copies}) antes"
-                if copy
-                else "não há cópia do ledger; restaure uma de antes da migração"
-            )
-            raise _Exit(
-                EXIT_FAILED,
-                f"a geração {target} entende o esquema {schema} do ledger e o banco "
-                f"está no {version}; {hint}",
-            )
+        _refuse_older_schema(folders, target, info.data.get("ledger_schema"))
         previous = current_id(base)
         try:
             rollback(base, services.now())
@@ -560,13 +564,16 @@ def _update(
         if services.hooks.before_swap is not None:
             services.hooks.before_swap()
         with _exclusive(services, folders, options.wait):
+            _refuse_older_schema(folders, gen_id, data.get("ledger_schema"))
             _copy_ledger(services, folders, in_use, data)
+            # Autorização antes da troca: se o processo cair no meio, ela já vale
+            # (é chaveada pelo par antes/depois, então é inofensiva se a troca não ocorrer).
+            for rebuild in rebuilds:
+                write_rebuild_request(folders, rebuild.source, rebuild.request(now))
             finalize_generation(new, data)
             promote(base, gen_id, services.now(), before_rename=new.disarm)
             if services.hooks.after_swap is not None:
                 services.hooks.after_swap()
-            for rebuild in rebuilds:
-                write_rebuild_request(folders, rebuild.source, rebuild.request(now))
     retention = apply_retention(base, keep=max(1, options.keep), proc=services.proc)
     elapsed = services.clock() - started
     return UpdateOutcome(

@@ -30,9 +30,19 @@ from typing import Any, cast
 
 from quantilica.runner.build import load_build_state, load_rebuild_request
 from quantilica.runner.config import RunnerConfig
+from quantilica.runner.contract_diff import (
+    ContractError,
+    ContractSnapshot,
+    contract_changed,
+    layout_changed,
+)
 from quantilica.runner.deposit import Deposit, DepositError, Recurso
 from quantilica.runner.disk import free_bytes
-from quantilica.runner.generations.current import GenerationError, resolve_current
+from quantilica.runner.generations.current import (
+    GenerationError,
+    read_current,
+    resolve_current,
+)
 from quantilica.runner.locks import is_same_process
 from quantilica.runner.paths import Folders
 from quantilica.runner.run.state import (
@@ -244,9 +254,40 @@ def _build_block(folders: Folders, source: str) -> dict[str, Any] | None:
     }
 
 
+def _declared_snapshot(folders: Folders, source: str) -> ContractSnapshot | None:
+    """O contrato que a geração em uso declara para a fonte (com o layout do lake)."""
+    try:
+        data = read_current(folders.geracoes).data
+    except GenerationError:
+        return None
+    declared = (data.get("contratos") or {}).get(source)
+    layout = data.get("layout_lake")
+    if not isinstance(declared, Mapping):
+        return None
+    try:
+        return ContractSnapshot.from_contratos(
+            {k: declared[k] for k in ("conversor", "datasets") if k in declared},
+            layout if type(layout) is int and layout >= 1 else 1,
+        )
+    except ContractError:
+        return None
+
+
 def _rebuild_pending(folders: Folders, source: str) -> bool:
     request = load_rebuild_request(folders, source)
-    return request is not None and not request.autorizada
+    if request is not None and not request.autorizada:
+        return True
+    try:
+        state = load_build_state(folders, source)
+    except ValueError:
+        return False
+    declared = _declared_snapshot(folders, source)
+    if state is None or declared is None:
+        return False
+    before = state.snapshot
+    if not (contract_changed(before, declared) or layout_changed(before, declared)):
+        return False
+    return request is None or not request.authorizes(before, declared)
 
 
 def _update_in_progress(folders: Folders) -> bool:

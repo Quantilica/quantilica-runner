@@ -7,8 +7,10 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from test_update import LOCK_A, LOCK_B, LOCK_C, Rig, hold_round_lock
+from test_update import LOCK_A, LOCK_B, LOCK_C, Rig, contract, hold_round_lock
 
+from quantilica.runner.build import BuildState, load_rebuild_request, write_json_atomic
+from quantilica.runner.contract_diff import ContractSnapshot
 from quantilica.runner.generations.current import read_current
 from quantilica.runner.generations.layout import UpdateLock
 from quantilica.runner.generations.update import ledger_user_version
@@ -172,3 +174,24 @@ def test_ledger_user_version_reads_without_creating_anything(tmp_path: Path) -> 
     (tmp_path / "torto.db").write_bytes(b"isto nao e sqlite" * 100)
     assert ledger_user_version(tmp_path / "torto.db") is None
     assert sorted(p.name for p in tmp_path.iterdir()) == ["torto.db"]
+
+
+def test_back_after_a_rebuild_asks_confirmation_and_records_it(rig: Rig) -> None:
+    rig.contracts = contract(1, ds1=1)
+    first = rig.update(LOCK_A).generation
+    rig.contracts = contract(2, ds1=1)
+    rig.update(LOCK_B, yes=True)
+    # a rodada reconstruiu no contrato 2
+    state = BuildState(
+        assinatura="s", pendentes=0, snapshot=ContractSnapshot(2, {"ds1": 1}, 1)
+    )
+    write_json_atomic(rig.folders.build_state("fk"), state.to_json())
+    rig.contracts = contract(1, ds1=1)
+    current = rig.current()
+    refused = rig.update(None, rollback=True)
+    assert refused.exit_code == 20 and rig.current() == current
+    assert "contrato 2 -> 1" in "\n".join(rig.out)
+    outcome = rig.update(None, rollback=True, yes=True)
+    assert outcome.exit_code == 0 and rig.current() == first
+    request = load_rebuild_request(rig.folders, "fk")
+    assert request is not None and request.autorizada

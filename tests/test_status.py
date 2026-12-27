@@ -190,6 +190,25 @@ def test_pending_rebuild_is_shown(tmp_path: Path) -> None:
     assert data["fontes"]["rtn"]["estado"] == "reconstrução pendente"
 
 
+def test_pending_rebuild_comes_from_the_build_state_and_the_generation(
+    tmp_path: Path,
+) -> None:
+    cfg, folders = setup(tmp_path, roles=("coletar", "converter"))
+    folder = make_generation(folders)
+    declared = {"rtn": {"conversor": 1, "datasets": {}}}
+    info = json.loads((folder / "geracao.json").read_text())
+    info["contratos"] = declared
+    (folder / "geracao.json").write_text(json.dumps(info), encoding="utf-8")
+    state = BuildState(assinatura="s", pendentes=0, snapshot=ContractSnapshot(2, {}, 1))
+    write_json_atomic(folders.build_state("rtn"), state.to_json())
+    data = collect_status(cfg, None, with_generation=False, deps=deps())
+    assert data["fontes"]["rtn"]["estado"] == "reconstrução pendente"
+    state = BuildState(assinatura="s", pendentes=0, snapshot=ContractSnapshot(1, {}, 1))
+    write_json_atomic(folders.build_state("rtn"), state.to_json())
+    data = collect_status(cfg, None, with_generation=False, deps=deps())
+    assert data["fontes"]["rtn"]["estado"] == "ociosa"
+
+
 def test_next_timer_comes_from_systemctl_or_is_unknown(tmp_path: Path) -> None:
     cfg, _ = setup(tmp_path)
     known = collect_status(

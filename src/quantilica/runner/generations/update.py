@@ -341,7 +341,7 @@ def run_update(
                 folders.geracoes.mkdir(parents=True, exist_ok=True)
                 with updating(folders.geracoes):
                     if options.rollback:
-                        return _rollback(options, services, folders)
+                        return _rollback(cfg, options, services, folders)
                     return _update(cfg, options, services, folders)
             except UpdateLockBusy as exc:
                 raise _Exit(EXIT_BUSY, str(exc)) from exc
@@ -399,19 +399,40 @@ def _refuse_older_schema(folders: Folders, generation: str, schema: object) -> N
 
 
 def _rollback(
-    options: UpdateOptions, services: UpdateServices, folders: Folders
+    cfg: RunnerConfig,
+    options: UpdateOptions,
+    services: UpdateServices,
+    folders: Folders,
 ) -> UpdateOutcome:
     base = folders.geracoes
-    with _exclusive(services, folders, options.wait):
-        sweep_dead_mountings(base, proc=services.proc)
-        target = rollback_target(base)
-        if target is None:
-            raise _Exit(
-                EXIT_NO_TARGET, "não há geração anterior usável para onde voltar"
+    sweep_dead_mountings(base, proc=services.proc)
+    target = rollback_target(base)
+    if target is None:
+        raise _Exit(EXIT_NO_TARGET, "não há geração anterior usável para onde voltar")
+    info = read_generation(base, target)
+    in_use = _in_use(folders)
+    # O estado do build pode estar num contrato que a geração de destino não declara:
+    # a volta pede a mesma confirmação do update.
+    rebuilds = _rebuilds(folders, linked_sources(cfg.fontes), None, info.data)
+    if rebuilds:
+        old = in_use.data.get("pacotes", {}) if in_use else {}
+        new = dict(info.data.get("pacotes", {}))
+        services.out(
+            format_screen(
+                in_use.id if in_use else None,
+                target,
+                package_changes(old, new),
+                len(new),
+                rebuilds,
             )
-        info = read_generation(base, target)
+        )
+        _confirm(options, services)
+    with _exclusive(services, folders, options.wait):
         _refuse_older_schema(folders, target, info.data.get("ledger_schema"))
         previous = current_id(base)
+        now = services.now()
+        for rebuild in rebuilds:
+            write_rebuild_request(folders, rebuild.source, rebuild.request(now))
         try:
             rollback(base, services.now())
         except NoRollbackTarget as exc:

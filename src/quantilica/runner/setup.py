@@ -610,10 +610,20 @@ def _setup(opts: SetupOptions, services: SetupServices) -> SetupOutcome:
     if opts.sem_geracao:
         out("Primeira geração pulada (--sem-geracao).")
     else:
-        code, message = _first_generation(cfg, services)
+        from quantilica.runner.generations.layout import current_id
+
+        if current_id(folders.geracoes) is not None:
+            out(
+                "Já há uma geração em uso; o setup não a atualiza. "
+                "Para atualizar, rode: quantilica runner update"
+            )
+            code, message = EXIT_OK, ""
+        else:
+            code, message = _first_generation(cfg, services)
         if code != EXIT_OK:
             raise _Stop(code, message or "a primeira geração não foi montada")
-        out(message or "Primeira geração montada.")
+        if message or current_id(folders.geracoes) is None:
+            out(message or "Primeira geração montada.")
 
     if units:
         dest = opts.unidades_dir or _default_units_dir(services.environ)

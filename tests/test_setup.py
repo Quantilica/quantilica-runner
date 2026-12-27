@@ -476,3 +476,16 @@ def test_help_lists_setup_with_its_options() -> None:
         "--unidades-dir", "--sobrescrever", "--sim", "--config",
     ):  # fmt: skip
         assert option in result.output
+
+
+def test_repeated_setup_with_a_generation_in_use_does_not_update(world: World) -> None:
+    opts = world.options(sem_unidades=True, sem_geracao=True)
+    assert run_setup(opts, world.services()).exit_code == 0
+    geracoes = world.tmp / "dados" / "geracoes"
+    gen = geracoes / "20260101T000000-aaaaaaaa"
+    gen.mkdir(parents=True)
+    (geracoes / "atual").symlink_to(gen.name)
+    again = world.options(sem_unidades=True)
+    assert run_setup(again, world.services()).exit_code == 0
+    assert world.updates == []
+    assert "quantilica runner update" in world.text

@@ -22,7 +22,7 @@ HTTPX_MODULES = {"ledger/transport.py", "ledgerapi.py"}
 #: Único módulo que importa o analytics (só roda dentro da geração que converte).
 ANALYTICS_MODULES = {"build_child.py"}
 #: Módulos de linha de comando, os únicos que importam o ``typer``.
-TYPER_MODULES = {"cli.py"}
+TYPER_MODULES = {"cli.py", "cli_update.py"}
 #: Só biblioteca padrão (mais os irmãos do próprio pacote).
 STDLIB_ONLY = {
     "ledger/errors.py",

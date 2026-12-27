@@ -394,7 +394,10 @@ def test_create_and_install_commands() -> None:
 def test_resolve_python_prefers_the_one_in_use() -> None:
     runner = FakeRunner(default=python_list("3.14.10", "3.13.18", "3.13.17"))
     uv = fake_uv(runner)
-    assert resolve_python(uv, in_use="3.13.17", requested="3.14") == "3.13.17"
+    assert resolve_python(uv, in_use="3.13.17", requested="3.13") == "3.13.17"
+    assert resolve_python(uv, in_use="3.13.17") == "3.13.17"
+    # o pedido explícito de outra versão vence a em uso
+    assert resolve_python(uv, in_use="3.13.17", requested="3.14") == "3.14.10"
     assert resolve_python(uv, requested="3.13") == "3.13.18"
     assert resolve_python(uv, requested="3.13.17") == "3.13.17"
     assert resolve_python(uv) == "3.14.10"

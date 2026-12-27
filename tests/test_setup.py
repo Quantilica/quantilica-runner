@@ -335,10 +335,17 @@ def test_missing_prerequisites_are_all_listed_and_nothing_is_written(
     world = World(tmp_path, tools=(), linger="Linger=no", systemd_code=1)
     outcome = run_setup(world.options(), world.services())
     assert outcome.exit_code == 1
-    for name in ("uv", "7z", "linger", "systemd de usuário"):
+    for name in ("uv", "7z", "systemd de usuário"):
         assert name in outcome.message
     assert not (world.tmp / "runner.toml").exists()
     assert not (world.tmp / "dados").exists()
+
+
+def test_linger_off_is_only_a_warning(tmp_path: Path) -> None:
+    world = World(tmp_path, linger="Linger=no")
+    outcome = run_setup(world.options(), world.services())
+    assert outcome.exit_code == 0
+    assert "aviso" in world.text and "enable-linger" in world.text
 
 
 def test_old_uv_is_refused(tmp_path: Path) -> None:

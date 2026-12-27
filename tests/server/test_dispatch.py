@@ -273,9 +273,9 @@ def test_extra_route_sees_the_cleaned_actor(db_path: str, key_a: str) -> None:
     api = Api(
         LedgerServer(db_path, extra_routes=[ExtraRoute("GET", "/spy", spy)]), key_a
     )
-    api.get("/spy", headers={"X-Actor": " dk<script>@ex.com "})
+    api.get("/spy", headers={"X-Actor": " ab<script>@ex.com "})
     api.get("/spy")
-    assert seen == ["dkscript@ex.com", None]
+    assert seen == ["abscript@ex.com", None]
 
 
 def test_a_route_whose_module_is_missing_answers_501(

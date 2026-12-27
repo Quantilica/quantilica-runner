@@ -224,6 +224,7 @@ def check_prerequisites(
                 if linger
                 else "desligado: sem ele as rotinas param quando você sai da sessão "
                 "(loginctl enable-linger)",
+                required=False,
             )
         )
         code, _ = services.run_readonly(["systemctl", "--user", "show-environment"])

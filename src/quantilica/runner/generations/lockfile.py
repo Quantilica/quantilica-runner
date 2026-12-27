@@ -234,13 +234,18 @@ def resolve_python(
 ) -> str:
     """Patch exato do Python gerenciado da próxima geração.
 
-    Vale o da geração em uso, se ainda estiver instalado; depois o pedido (``3.13`` ou
-    ``3.13.18``), o mais novo que casar; sem pedido, o mais novo instalado. Faltando,
+    Vale o da geração em uso, se ainda estiver instalado e casar com o pedido (sem
+    pedido, sempre); senão o pedido (``3.13`` ou ``3.13.18``), o mais novo que casar;
+    sem pedido, o mais novo instalado. Faltando,
     baixa com ``uv python install`` só se ``allow_download``; senão levanta
     :class:`PythonMissing` com o comando a rodar.
     """
     installed = managed_pythons(uv)
-    if in_use is not None and in_use in installed:
+    if (
+        in_use is not None
+        and in_use in installed
+        and (requested is None or _matches(in_use, requested))
+    ):
         return in_use
     wanted = requested or in_use
     candidates = [v for v in installed if wanted is None or _matches(v, wanted)]

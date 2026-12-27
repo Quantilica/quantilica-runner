@@ -68,7 +68,7 @@ class Services:
     sleep: Callable[[float], None] = time.sleep
     #: ``{fonte: "pacote.modulo:atributo"}`` dos conversores.
     converters: Mapping[str, str] | None = None
-    #: Etapas trocadas por outras, por nome (testes e a fase 2).
+    #: Etapas trocadas por outras, por nome (injeção em testes e em quem embute).
     stages: Mapping[str, Callable[[RoundContext], StageResult]] | None = None
     free_fn: FreeFn = free_bytes
     meminfo: Callable[[], int] = read_meminfo

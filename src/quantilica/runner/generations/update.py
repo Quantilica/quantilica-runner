@@ -572,6 +572,8 @@ def _update(
             report=report,
         )
         rebuilds = _rebuilds(folders, sources, in_use, data)
+        if in_use is not None and in_use.python != info.python:
+            services.out(f"Python muda de {in_use.python} para {info.python}")
         services.out(
             format_screen(
                 in_use.id if in_use else None,

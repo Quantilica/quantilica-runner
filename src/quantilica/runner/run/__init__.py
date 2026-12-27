@@ -40,7 +40,8 @@ def run_source(
 ) -> ExitCode:
     """Executa uma rodada de ``fonte`` e devolve o código de saída.
 
-    ``services`` é um ``run.context.Services`` (injeção para teste e para a fase 2).
+    ``services`` é um ``run.context.Services`` (injeção para teste e para
+    quem embute o runner).
     """
     pipeline = importlib.import_module("quantilica.runner.run.pipeline")
     return cast(ExitCode, pipeline.run_round(cfg, fonte, services=services, opts=opts))

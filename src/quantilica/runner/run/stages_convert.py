@@ -236,7 +236,8 @@ def _fetch_missing(ctx: RoundContext, report: ViewReport) -> ViewReport:
 # --- etapa ---------------------------------------------------------------------
 
 
-def _failure(code: int, message: str, **extra: Any) -> StageResult:
+def _failure(ctx: RoundContext, code: int, message: str, **extra: Any) -> StageResult:
+    ctx.say(f"[Erro] {message}")
     return StageResult(code, detail=message, stop=True, **extra)
 
 
@@ -299,12 +300,14 @@ def _convert(ctx: RoundContext, keeper: LeaseKeeper) -> StageResult:
     if report.tampered:
         listed = ", ".join(report.tampered[:5])
         return _failure(
+            ctx,
             int(exitcodes.FAILED),
             f"{len(report.tampered)} arquivos do depósito diferem do ledger: {listed}",
         )
     if report.missing:
         listed = ", ".join(report.missing[:5])
         return _failure(
+            ctx,
             int(exitcodes.FAILED),
             f"{len(report.missing)} arquivos vigentes sem objeto no depósito: {listed}",
         )

@@ -300,3 +300,13 @@ def test_optional_modules_are_registered_only_when_present(
     monkeypatch.setattr(cli, "OPTIONAL_MODULES", ("optpkg.broken",))
     with pytest.raises(ModuleNotFoundError, match="modulo_que_nao_existe"):
         cli._register_optional()
+
+
+def test_stage_line_shows_the_detail() -> None:
+    from quantilica.runner.cli import _stage_line
+
+    line = _stage_line(
+        "conversao",
+        {"estado": "falhou", "segundos": 1.0, "detalhe": "1 arquivo ausente"},
+    )
+    assert line == "conversao: falhou (1.0s) - 1 arquivo ausente"

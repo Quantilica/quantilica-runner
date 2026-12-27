@@ -110,7 +110,9 @@ def _stage_line(name: str, record: dict[str, Any]) -> str:
     seconds = record.get("segundos")
     took = f" ({seconds}s)" if isinstance(seconds, (int, float)) else ""
     reason = f": {record['motivo']}" if record.get("motivo") else ""
-    return f"{name}: {record.get('estado', '?')}{took}{reason}"
+    detail = record.get("detalhe")
+    more = f" - {detail}" if detail and detail != record.get("motivo") else ""
+    return f"{name}: {record.get('estado', '?')}{took}{reason}{more}"
 
 
 @app.command("run")

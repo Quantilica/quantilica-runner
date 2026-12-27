@@ -501,7 +501,7 @@ def build_summary(ctx: RoundContext) -> summary.Summary:
     stages = {
         name: {
             key: record[key]
-            for key in ("estado", "segundos", "exit", "motivo")
+            for key in ("estado", "segundos", "exit", "motivo", "detalhe")
             if key in record
         }
         for name, record in ctx.records.items()
@@ -548,6 +548,7 @@ def stage_resumo(ctx: RoundContext) -> StageResult:
         watchdog.release()
         for note in watchdog.notes:
             ctx.say(note)
+    ctx.records.setdefault("resumo", {})["estado"] = "ok"
     data = build_summary(ctx)
     _close_ledger_run(ctx, data.exit_code, data.duracao_segundos)
     signal = ctx.signal

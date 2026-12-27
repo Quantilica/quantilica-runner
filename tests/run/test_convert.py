@@ -299,7 +299,11 @@ def test_a_missing_file_without_replica_fails_with_exit_1(
     assert w.world.run() == 1
     assert fake.calls == []
     assert script.requests == []
-    assert w.last_summary()["visao"]["ausentes"] == 1
+    summary = w.last_summary()
+    assert summary["visao"]["ausentes"] == 1
+    assert "sem objeto no depósito" in summary["etapas"]["conversao"]["detalhe"]
+    assert summary["etapas"]["resumo"]["estado"] == "ok"
+    assert summary["log"] is not None
 
 
 def _with_replica(tmp_path: Path, fake: FakeCollection) -> ConvertWorld:

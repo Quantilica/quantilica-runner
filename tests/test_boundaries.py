@@ -26,7 +26,7 @@ PURE = {
 }  # fmt: skip
 PURE_PACKAGES = ("generations",)
 #: Só ``typer`` e a biblioteca padrão no topo; o ledger não aparece nem por tabela.
-LIGHT = {"cli", "cli_update", "status", "setup"}
+LIGHT = {"cli", "cli_update", "cli_setup", "status", "setup"}
 #: Único módulo que fala HTTP com o transporte do servidor embutido.
 LEDGER_CLIENT = "ledgerapi"
 #: Único módulo que importa o analytics, no topo, porque só roda dentro da geração.

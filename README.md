@@ -61,8 +61,10 @@ parecida. A tabela de fontes e a de custos vêm no pacote (`data/`).
 
 - **A coleta de produção.** O pacote define a interface de coleta e o ponto de
   extensão (`quantilica.runner.collection`), mas não traz implementação: sem ela, uma
-  fonte que precisa coletar termina com erro de configuração (78). A fonte que só
-  converte já roda de ponta a ponta.
+  fonte que precisa coletar termina com erro de configuração (78). A conversão só vê
+  versões registradas e verificadas no ledger; hoje isso exige a coleta (ou outro
+  host que registre as versões). Sem versões registradas, a rodada termina sem
+  converter nada.
 - O servidor do ledger não tem comando próprio nem modo exposto na rede; é embutido.
 - Não há versão publicada nem índice com o pacote. Enquanto o contrato do ledger não
   tem release no `quantilica-core`, o `pyproject.toml` aponta para checkouts locais.
@@ -78,8 +80,16 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright
 
 Marcas de teste: `slow` (volume sintético), `contract`, `embedded_only`, `lake`
 (precisa do analytics e do pyarrow), `systemd` (precisa do `systemd-analyze`),
-`real_fetcher` e `network` (nunca rodam por padrão) e `fs_real` (precisa de
+`real_fetcher` e `network` (reservas: nenhum teste as usa hoje e nunca rodam por padrão) e `fs_real` (precisa de
 `QUANTILICA_TEST_FS_DIR` apontando para o sistema de arquivos a verificar).
+
+## Gerações e o cache do `uv`
+
+O `uv` instala por hardlink a partir do seu cache. Ao selar uma geração como somente
+leitura, os arquivos que dividem o inode com o cache (e com qualquer outro ambiente do
+mesmo usuário montado a partir dele, como o de um `uv tool` ou de um venv de
+desenvolvimento) também perdem a permissão de escrita. Para evitar o efeito, use um
+cache do `uv` exclusivo do runner ou monte com `UV_LINK_MODE=copy`.
 
 ## Licença
 

@@ -43,6 +43,33 @@ O arquivo é o `runner.toml`, procurado em `--config`, na variável
 ambiente e parâmetros do build). Chave desconhecida é erro, com sugestão da mais
 parecida. A tabela de fontes e a de custos vêm no pacote (`data/`).
 
+### Fontes com condições
+
+A tabela de fontes marca duas condições, que são independentes:
+
+- **Redistribuição restrita** (`restricao`): a fonte não pode ser redistribuída. O
+  `setup` exige aceite explícito (`--aceito-restricao <fonte>`, ou a pergunta no modo
+  interativo), e o `runner.toml` registra `aceite_restricao = true`. Sem o aceite, a
+  configuração é recusada.
+- **Dados pessoais** (`dados_pessoais`): algum conjunto de dados da fonte identifica
+  pessoas naturais (nome, CPF, mesmo mascarado, ou identificador direto equivalente).
+  O `setup` só avisa, listando as fontes escolhidas: não pede aceite, não bloqueia e
+  não muda o código de saída. Os dados são públicos na origem, mas quem opera a
+  instalação responde pelo tratamento (LGPD), por quem acessa a pasta de dados e por
+  qualquer redistribuição.
+
+Microdados individuais desidentificados (sem nome nem documento) não levam a marca de
+dados pessoais, mas pedem o mesmo cuidado de quem os cruza com outras bases.
+
+### Chaves de host e fontes que dividem caminho
+
+Cada chave do ledger tem uma lista de coleta. O servidor recusa com 403, sem gravar
+nada, o item de lote que repete o par (caminho, sha256) ou o `event_id` de uma versão
+de fonte que está fora da lista de coleta da chave que envia. Portanto, **fontes que
+gravam no mesmo caminho com o mesmo conteúdo precisam estar na lista de coleta da
+mesma chave**, o que na prática significa ser coletadas pelo mesmo host. Compartilhar
+só o caminho, com conteúdo diferente, não é recusado.
+
 ## Códigos de saída do `run`
 
 | Código | Significado |

@@ -47,7 +47,12 @@ def setup_command(
     papel: Annotated[
         list[str] | None,
         typer.Option(
-            "--papel", help="Papéis de uma fonte, como rtn=coletar,converter."
+            "--papel",
+            help=(
+                "Papéis de uma fonte, como rtn=coletar,converter. Fontes que "
+                "gravam no mesmo caminho com o mesmo conteúdo devem ser coletadas "
+                "pelo mesmo host."
+            ),
         ),
     ] = None,
     aceito_restricao: Annotated[

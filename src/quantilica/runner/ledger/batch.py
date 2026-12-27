@@ -677,7 +677,10 @@ def _conferir_escopo(
     """Recusa (403, nada gravado) o lote que agiria sobre versão de fonte fora da
     lista de coleta da chave: o par verificado ``(caminho, sha256)`` ou o
     ``event_id`` de uma versão que já existe em outra fonte. Compartilhar só o
-    caminho não basta: inserir conteúdo novo ali não toca a versão alheia."""
+    caminho não basta: inserir conteúdo novo ali não toca a versão alheia.
+
+    Consequência para quem configura as chaves: fontes que gravam no mesmo caminho
+    com o mesmo conteúdo precisam estar na lista de coleta da mesma chave."""
     pares = list(dict.fromkeys((i.original_path, i.sha256) for i in items))
     rows = conn.execute(
         "SELECT fv.source_id FROM json_each(?1) AS p"
@@ -694,7 +697,10 @@ def _conferir_escopo(
     recusadas = sorted({s for (s,) in rows if s not in caller.collect})
     if recusadas:
         raise auth.forbidden(
-            "Fontes fora da lista de coleta desta chave: " + ", ".join(recusadas) + ".",
+            "Fontes fora da lista de coleta desta chave: " + ", ".join(recusadas) + ". "
+            "Fontes que gravam o mesmo caminho com o mesmo conteúdo precisam estar "
+            "na lista de coleta da mesma chave: inclua-as na chave que envia ou "
+            "colete-as pelo mesmo host.",
             sources=recusadas,
         )
 

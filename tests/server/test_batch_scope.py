@@ -68,6 +68,26 @@ def _assert_refused(api: Api, db_path: str, item: dict[str, Any]) -> None:
     assert _snapshot(db_path) == before
 
 
+def test_refusal_tells_what_to_do(api: Api, db_path: str) -> None:
+    _seed(
+        db_path,
+        lambda c: factories.seed_version(
+            c,
+            original_path=PATH_B,
+            sha256=A,
+            source_id="fonte-b",
+            verified=True,
+            gdrive_path=PATH_B,
+        ),
+    )
+    resp = api.post("/batch", {"items": [_item(PATH_B, A)]})
+    assert resp.status == 403
+    assert resp.problem_type == "forbidden"
+    assert resp.json["sources"] == ["fonte-b"]
+    assert "mesma chave" in resp.json["detail"]
+    assert "mesmo caminho com o mesmo conteúdo" in resp.json["detail"]
+
+
 def test_key_of_a_cannot_heal_a_version_of_b(api: Api, db_path: str) -> None:
     _seed(
         db_path,

@@ -17,8 +17,8 @@ from quantilica.runner.sources import (
     known_sources,
     load_sources,
     parse_sources,
-    resolve_source,
     personal_data_sources,
+    resolve_source,
     restricted_sources,
     sources_by_pool,
 )

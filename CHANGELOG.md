@@ -20,6 +20,16 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Gerações do ambiente com lock exato, conferências antes da troca e ponteiro atômico.
 - Configuração em `runner.toml` com validação campo a campo, tabelas de fontes e de
   custos e unidades do systemd geradas sem ativar nada.
+- Campo `dados_pessoais` na tabela de fontes e aviso no `setup` quando alguma fonte
+  escolhida identifica pessoas naturais (não bloqueia, não pede resposta e não muda o
+  código de saída). A redistribuição restrita segue exigindo aceite.
+- Documentação da regra das chaves: fontes que gravam no mesmo caminho com o mesmo
+  conteúdo precisam estar na lista de coleta da mesma chave.
+
+### Alterado
+
+- A mensagem do 403 de lote por fonte fora da lista de coleta diz o que fazer; o
+  código de status e o formato do corpo do erro não mudam.
 
 ### Pendente
 

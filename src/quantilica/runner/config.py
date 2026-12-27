@@ -212,6 +212,10 @@ def key_scope(cfg: RunnerConfig) -> tuple[tuple[str, ...], tuple[str, ...]]:
 
     Sai de **todas** as fontes declaradas, ligadas ou não, para que toda abertura do
     ledger neste host use listas iguais e nenhuma apague o escopo da outra.
+
+    Fontes que gravam no mesmo caminho com o mesmo conteúdo precisam estar na lista de
+    coleta da mesma chave; na prática, coletadas pelo mesmo host (o servidor recusa
+    com 403 o envio de uma versão de fonte fora da lista da chave).
     """
     collect = sorted(i for i, s in cfg.fontes.items() if "coletar" in s.papel)
     convert = sorted(i for i, s in cfg.fontes.items() if "converter" in s.papel)

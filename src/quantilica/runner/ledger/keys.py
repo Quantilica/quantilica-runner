@@ -100,7 +100,14 @@ def _write_sources(
     collect: tuple[str, ...],
     convert: tuple[str, ...],
 ) -> None:
-    """Substitui as duas listas da chave; recusa conversão que é de outra chave."""
+    """Substitui as duas listas da chave; recusa conversão que é de outra chave.
+
+    A lista de coleta limita o que a chave pode enviar: o servidor recusa (403) o
+    item que repete o par (caminho, sha256) ou o ``event_id`` de uma versão de fonte
+    fora dessa lista. Fontes que gravam no mesmo caminho com o mesmo conteúdo
+    precisam, portanto, estar na lista de coleta da mesma chave (na prática, ser
+    coletadas pelo mesmo host).
+    """
     for source_id in convert:
         owner = conn.execute(
             "SELECT k.name FROM host_key_source s JOIN host_key k ON k.id = s.key_id"

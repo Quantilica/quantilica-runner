@@ -361,3 +361,11 @@ def test_a_narrow_scope_takes_the_other_sources_away(
     # a abertura da rodada devolve o escopo inteiro
     with EmbeddedLedgerAccess.open(cfg, folders) as access:
         access.acquire_lease("ingest:stream:fonte-a", ttl_seconds=30)
+
+
+def test_the_in_process_http_client_does_not_log_each_request() -> None:
+    import logging
+
+    import quantilica.runner.ledgerapi  # noqa: F401
+
+    assert logging.getLogger("httpx2").getEffectiveLevel() >= logging.WARNING

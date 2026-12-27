@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -26,6 +27,10 @@ from quantilica.runner.ledger import EmbeddedClient, open_embedded_client
 
 from .config import RunnerConfig, key_scope
 from .paths import Folders
+
+# Cada pedido em processo seria um INFO "HTTP Request" no terminal do operador, com a
+# URL fictícia do transporte; só avisos e erros do cliente interessam.
+logging.getLogger("httpx2").setLevel(logging.WARNING)
 
 #: Prefixo das rotas administrativas do ledger.
 API_PREFIX = "/api/v2/admin/ingest"

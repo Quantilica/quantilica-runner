@@ -7,6 +7,7 @@ import fcntl
 import json
 import os
 import signal
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -477,20 +478,20 @@ def fake_ctx(prior: dict[str, Any] | None) -> Any:
             True,
             ("U-1", 1, False, False),
         ),  # fmt: skip
-        # reconstrução interrompida: run novo e force outra vez
+        # reconstrução interrompida: o analytics retoma o mesmo run com force
         (
             {"build_run_id": "U-1", "build_tentativa": 1, "build_force": True},
             ["run_start", "task"],
             False,
             True,
-            ("U-2", 2, True, False),
+            ("U-1", 1, True, False),
         ),  # fmt: skip
         (
             {"build_run_id": "U-2", "build_tentativa": 2, "build_force": True},
             None,
             False,
             True,
-            ("U-3", 3, True, False),
+            ("U-2", 2, True, False),
         ),  # fmt: skip
         # incremental interrompido, mas a decisão agora é reconstruir
         (
@@ -504,17 +505,101 @@ def fake_ctx(prior: dict[str, Any] | None) -> Any:
 )
 def test_resume_table(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
     prior: dict[str, Any] | None,
     run: list[str] | None,
     force: bool,
     resuming: bool,
     expected: tuple[str, int, bool, bool],
 ) -> None:
+    monkeypatch.setattr(convert, "generation_resumes_forced_run", lambda ctx: True)
     if run is not None:
         lake_run(tmp_path, "U-1", *run)
     decision = build.Decision("rebuild" if force else "incremental", "x")
     got = convert.plan_build(fake_ctx(prior), decision, tmp_path, resuming=resuming)
     assert (got.run_id, got.attempt, got.force, got.closed) == expected
+
+
+@pytest.mark.parametrize(
+    ("prior", "expected"),
+    [
+        # reconstrução interrompida, analytics sem a capacidade: recomeça do zero
+        (
+            {"build_run_id": "U-1", "build_tentativa": 1, "build_force": True},
+            ("U-2", 2, True, False),
+        ),
+        (
+            {"build_run_id": "U-2", "build_tentativa": 2, "build_force": True},
+            ("U-3", 3, True, False),
+        ),
+    ],
+)
+def test_resume_table_without_the_analytics_capability(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    prior: dict[str, Any],
+    expected: tuple[str, int, bool, bool],
+) -> None:
+    monkeypatch.setattr(convert, "generation_resumes_forced_run", lambda ctx: False)
+    lake_run(tmp_path, prior["build_run_id"], "run_start", "task")
+    got = convert.plan_build(
+        fake_ctx(prior), build.Decision("incremental", "x"), tmp_path, resuming=True
+    )
+    assert (got.run_id, got.attempt, got.force, got.closed) == expected
+
+
+def test_the_capability_is_only_asked_for_an_interrupted_rebuild(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[int] = []
+
+    def probe(ctx: Any) -> bool:
+        asked.append(1)
+        return True
+
+    monkeypatch.setattr(convert, "generation_resumes_forced_run", probe)
+    decision = build.Decision("incremental", "x")
+    lake_run(tmp_path, "U-1", "run_start", "task")
+    prior = {"build_run_id": "U-1", "build_tentativa": 1}
+    convert.plan_build(fake_ctx(prior), decision, tmp_path, resuming=True)
+    assert asked == []  # incremental interrompido: nem pergunta
+    prior["build_force"] = True
+    convert.plan_build(fake_ctx(prior), decision, tmp_path, resuming=True)
+    assert asked == [1]
+
+
+def _fake_generation(python: Path) -> Any:
+    return SimpleNamespace(executable=lambda name: str(python), env=lambda: {})
+
+
+def _fake_python(tmp_path: Path, name: str, module_body: str) -> Path:
+    """Um "Python da geração": enxerga um ``quantilica.analytics.lake_build`` falso."""
+    root = tmp_path / f"{name}-site"
+    pkg = root / "quantilica" / "analytics"
+    pkg.mkdir(parents=True)
+    (root / "quantilica" / "__init__.py").write_text("")
+    (pkg / "__init__.py").write_text("")
+    (pkg / "lake_build.py").write_text(module_body)
+    launcher = tmp_path / f"{name}-python"
+    launcher.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        f"sys.path.insert(0, {str(root)!r})\n"
+        "exec(sys.argv[sys.argv.index('-c') + 1])\n"
+    )
+    launcher.chmod(0o755)
+    return launcher
+
+
+def test_the_probe_reads_the_capability_from_the_generation_python(
+    tmp_path: Path,
+) -> None:
+    modern = _fake_python(tmp_path, "novo", "RESUMES_FORCED_RUN = True\n")
+    legacy = _fake_python(tmp_path, "antigo", "BUILD_DIRNAME = '.build'\n")
+    assert convert.generation_resumes_forced_run(_fake_generation(modern))
+    assert not convert.generation_resumes_forced_run(_fake_generation(legacy))
+    missing = _fake_generation(tmp_path / "nao-existe")
+    assert not convert.generation_resumes_forced_run(missing)
 
 
 def test_run_is_complete_reads_the_last_line_only(tmp_path: Path) -> None:
@@ -552,16 +637,37 @@ def test_an_interrupted_incremental_build_resumes_with_the_same_run(
     assert w.world.active() is None
 
 
-def test_an_interrupted_rebuild_starts_over_with_a_new_run(
+def test_an_interrupted_rebuild_resumes_the_same_run_with_force(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(convert, "generation_resumes_forced_run", lambda ctx: True)
     w = new_world(tmp_path)
     script = Script(monkeypatch, None)
     assert w.world.run() == 0
     script.results = [interrupt, None]
     assert w.world.run(RunOptions(reconstruir=True)) == 143
     uid = w.world.active()["run_uid"]  # type: ignore[index]
-    # a rodada seguinte já não traz --reconstruir: o pedido gravado basta
+    folders = w.world.folders
+    # a autorização gravada sobrevive à interrupção...
+    assert build.load_rebuild_request(folders, SOURCE) is not None
+    # ...a rodada seguinte já não traz --reconstruir: o pedido gravado basta
+    assert w.world.run() == 0
+    _, first, second = script.requests
+    assert first.build_run_id == f"{uid}-1" and first.force
+    assert second.build_run_id == first.build_run_id and second.force
+
+
+def test_an_interrupted_rebuild_starts_over_without_the_analytics_capability(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(convert, "generation_resumes_forced_run", lambda ctx: False)
+    w = new_world(tmp_path)
+    script = Script(monkeypatch, None)
+    assert w.world.run() == 0
+    script.results = [interrupt, None]
+    assert w.world.run(RunOptions(reconstruir=True)) == 143
+    uid = w.world.active()["run_uid"]  # type: ignore[index]
+    assert build.load_rebuild_request(w.world.folders, SOURCE) is not None
     assert w.world.run() == 0
     _, first, second = script.requests
     assert first.build_run_id == f"{uid}-1" and first.force

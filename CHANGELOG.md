@@ -17,6 +17,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - `quantilica runner status`, `units`, `setup`, `lock` e `update` (com `--voltar`).
 - Depósito por conteúdo com hardlink, visão da fonte e build com auditoria e decisão de
   reconstruir por mudança de contrato do conversor.
+- Reconstrução interrompida retomada: uma rodada retomada cuja conversão era uma
+  reconstrução continua o mesmo run do `lake_build` (pula o que já converteu, reconverte
+  o resto com `force`), em vez de recomeçar do zero. Vale quando o `quantilica-analytics`
+  da geração expõe `RESUMES_FORCED_RUN`; a capacidade é conferida no Python da geração
+  e, sem ela, o run recomeça do zero como antes. O piso do analytics não mudou.
 - Gerações do ambiente com lock exato, conferências antes da troca e ponteiro atômico.
 - Configuração em `runner.toml` com validação campo a campo, tabelas de fontes e de
   custos e unidades do systemd geradas sem ativar nada.

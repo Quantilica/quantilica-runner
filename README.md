@@ -27,7 +27,9 @@ Também fazem parte do pacote:
 - o depósito por conteúdo (objetos somente leitura, ligados por hardlink) e a visão
   da fonte montada a partir dele;
 - o build da fonte (conversão em processo filho, auditoria e relatórios) e a decisão
-  de reconstruir quando o contrato do conversor muda;
+  de reconstruir quando o contrato do conversor muda (uma reconstrução interrompida
+  retoma o mesmo run quando o analytics da geração sabe retomar run com `force`; sem
+  isso, recomeça do zero);
 - gerações do ambiente (uma pasta por lock, ponteiro `atual` trocado de forma
   atômica) com conferências antes da troca.
 

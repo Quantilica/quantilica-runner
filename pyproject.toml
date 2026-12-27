@@ -65,6 +65,8 @@ url = "https://pypi.org/simple/"
 # do core; até lá o core vem de um commit fixo do repositório público.
 [tool.uv.sources]
 quantilica-core = { git = "https://github.com/Quantilica/quantilica-core", rev = "b5e84e5192f9cb5c9b8ce0a718c39dbdb52e6dbb" }
+# PROVISÓRIO: sai quando o quantilica-analytics tiver release com a retomada de run com force.
+quantilica-analytics = { path = "../runner-analytics-force", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

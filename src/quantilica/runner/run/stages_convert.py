@@ -13,9 +13,15 @@ Retomada de uma conversão que não terminou:
   ``build_run_id``; o filho pula a conversão e vai à auditoria;
 * run incompleto de um build incremental: mesmo ``build_run_id`` e o ``lake_build``
   retoma o run, pulando o que já converteu;
-* run incompleto de uma reconstrução: ``build_run_id`` novo e ``force`` outra vez,
-  porque retomar com ``force`` falso pularia os arquivos que o lake ainda guarda do
-  contrato antigo.
+* run incompleto de uma reconstrução: mesmo ``build_run_id`` e ``force`` outra vez, e
+  o ``lake_build`` retoma o run com ``force`` (pula o que já converteu, reconverte o
+  resto por cima do lake antigo). Isso exige um analytics que saiba retomar run com
+  ``force`` (``RESUMES_FORCED_RUN``), conferido no Python da geração; sem isso o
+  comportamento é o antigo: ``build_run_id`` novo e ``force`` outra vez, recomeçando do
+  zero, porque retomar com ``force`` falso pularia os arquivos que o lake ainda guarda
+  do contrato antigo;
+* run incompleto de um incremental, mas a decisão agora é reconstruir: ``build_run_id``
+  novo e ``force``.
 
 O pedido de reconstrução em ``estado/reconstrucao`` só sai depois da auditoria
 aprovada; uma rodada que acaba em prazo, adiamento ou sinal deixa a seguinte decidir
@@ -27,6 +33,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import subprocess
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -64,6 +71,13 @@ LEASE_NAME = "lake:build:{fonte}"
 #: Pasta dos runs dentro do lake e o evento que fecha um run.
 RUN_DIRNAME = ".build"
 RUN_COMPLETE_EVENT = "run_complete"
+#: Tempo máximo da sonda de capacidade do analytics da geração.
+PROBE_TIMEOUT = 120
+_PROBE_CODE = (
+    "import sys\n"
+    "from quantilica.analytics.lake_build import RESUMES_FORCED_RUN as r\n"
+    "sys.exit(0 if r is True else 1)\n"
+)
 
 
 # --- versões de contrato -------------------------------------------------------
@@ -117,6 +131,27 @@ def run_is_complete(lake: Path, run_id: str) -> bool:
     return isinstance(last, dict) and last.get("event") == RUN_COMPLETE_EVENT
 
 
+def generation_resumes_forced_run(ctx: RoundContext) -> bool:
+    """O analytics da geração em uso retoma um run iniciado com ``force``.
+
+    Por capacidade, não por versão: pergunta ao Python da geração se o
+    ``quantilica.analytics.lake_build`` expõe ``RESUMES_FORCED_RUN``. Uma versão
+    anterior não tem a constante; qualquer falha da sonda vale falso, que mantém o
+    comportamento antigo (recomeçar do zero).
+    """
+    try:
+        done = subprocess.run(
+            [ctx.executable("python"), "-I", "-c", _PROBE_CODE],
+            env=ctx.env(),
+            capture_output=True,
+            timeout=PROBE_TIMEOUT,
+            check=False,
+        )
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
+
+
 @dataclass(frozen=True)
 class BuildPlan:
     """Qual run do ``lake_build`` esta rodada usa."""
@@ -140,6 +175,9 @@ def plan_build(
     was_forced = bool(prior.get("build_force"))
     if prior.get("build_concluido") or run_is_complete(lake, previous):
         return BuildPlan(previous, attempt, was_forced, closed=True)
+    if was_forced and generation_resumes_forced_run(ctx):
+        # O run foi iniciado com force e o analytics o retoma com force.
+        return BuildPlan(previous, attempt, True)
     if was_forced or decision.force:
         return BuildPlan(f"{ctx.run_uid}-{attempt + 1}", attempt + 1, True)
     return BuildPlan(previous, attempt, False)

@@ -119,6 +119,8 @@ def _reexec_argv(ctx: RoundContext, executable: Path) -> list[str]:
         argv.append("--manter-plano")
     if opts.nao_retomar:
         argv.append("--nao-retomar")
+    if opts.saida_json:
+        argv.append("--json")
     return argv
 
 
@@ -219,6 +221,8 @@ def stage_preparo(ctx: RoundContext) -> StageResult:
         argv = _reexec_argv(ctx, current.path / "venv" / "bin" / "quantilica")
         ctx.say(f"[Aviso] reexecutando na geração {info.id}")
         code = (services.reexec or _default_reexec)(argv, env)
+        if ctx.opts.ao_reexecutar is not None:
+            ctx.opts.ao_reexecutar()
         ctx.silent = True
         return StageResult(
             code, state="pulada", reason="reexecutada", stop=True, silent=True

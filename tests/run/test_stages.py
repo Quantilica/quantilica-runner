@@ -221,8 +221,14 @@ def test_round_in_another_generation_reexecs_once(tmp_path: Path) -> None:
         environ={"LANG": "C.UTF-8", "PYTHONPATH": "/x"},
     )
     fake = w.services.collection
-    assert w.run(RunOptions(plano="desligado")) == 0
+    notified: list[bool] = []
+    opts = RunOptions(
+        plano="desligado", saida_json=True, ao_reexecutar=lambda: notified.append(True)
+    )
+    assert w.run(opts) == 0
+    assert notified == [True]
     argv, env = calls[0]
+    assert "--json" in argv
     assert argv[0].endswith(f"{GENERATION_ID}/venv/bin/quantilica")
     assert argv[1:4] == ["runner", "run", "rtn"]
     assert "--plano" in argv

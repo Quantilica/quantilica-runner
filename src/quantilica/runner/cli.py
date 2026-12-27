@@ -170,7 +170,10 @@ def run_command(
         sem_geracao=sem_geracao,
         nao_retomar=nao_retomar,
         config_path=config_path,
+        saida_json=saida_json,
+        ao_reexecutar=lambda: reexecuted.append(True),
     )
+    reexecuted: list[bool] = []
     folder: Path | None = None
     before: dict[str, tuple[int, int]] = {}
     try:
@@ -183,6 +186,9 @@ def run_command(
     if not saida_json:
         typer.echo(f"rodada de {fonte}")
     code = int(run_source(cfg, fonte, opts=opts))
+    if reexecuted:
+        # O processo da geração em uso já imprimiu o resumo.
+        raise typer.Exit(code)
     found = None if folder is None else _new_summary(folder, before)
     if found is not None:
         path, summary = found

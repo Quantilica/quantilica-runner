@@ -8,6 +8,7 @@ a máquina de etapas (ledger, ``httpx2``) por nome, quando a rodada começa.
 from __future__ import annotations
 
 import importlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -29,6 +30,9 @@ class RunOptions:
     sem_geracao: bool = False
     nao_retomar: bool = False
     config_path: Path | None = None
+    saida_json: bool = False
+    #: Chamado quando a rodada foi reexecutada na geração em uso (o filho já imprimiu).
+    ao_reexecutar: Callable[[], None] | None = None
 
 
 def run_source(

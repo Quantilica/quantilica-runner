@@ -18,7 +18,8 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-    "quantilica-core[ledger-contract]>=0.40.0",
+    # PROVISÓRIO: o piso sobe para o release do core que trouxer o contrato do ledger.
+    "quantilica-core[ledger-contract]>=0.42.0",
     "typer>=0.16",
 ]
 
@@ -49,9 +50,6 @@ build-backend = "hatchling.build"
 
 [tool.uv]
 required-version = ">=0.9"
-# PROVISÓRIO: o checkout vizinho do analytics pertence a um workspace que fixa o core no
-# checkout principal; a sobreposição força o core do worktree também para ele.
-override-dependencies = ["quantilica-core[ledger-contract]>=0.40.0"]
 
 # Índices: o uv procura em ordem e para no primeiro que tem o pacote. O índice
 # Quantilica vem antes do PyPI; o que ele não hospeda responde 404 e cai no PyPI.
@@ -63,11 +61,10 @@ url = "https://index.quantilica.com/simple/"
 name = "pypi"
 url = "https://pypi.org/simple/"
 
-# PROVISÓRIO: sai antes do primeiro release. O contrato do ledger ainda não tem release do core.
-# PROVISÓRIO: idem para o analytics, que aponta para o checkout vizinho e não vale em release.
+# PROVISÓRIO: sai antes do primeiro release. O contrato do ledger ainda não tem release
+# do core; até lá o core vem de um commit fixo do repositório público.
 [tool.uv.sources]
-quantilica-core = { path = "../.worktrees/runner-contrato-core", editable = true }
-quantilica-analytics = { path = "../quantilica-analytics", editable = true }
+quantilica-core = { git = "https://github.com/Quantilica/quantilica-core", rev = "b5e84e5192f9cb5c9b8ce0a718c39dbdb52e6dbb" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

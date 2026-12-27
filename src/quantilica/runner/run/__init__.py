@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import importlib
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
@@ -32,7 +32,7 @@ class RunOptions:
     config_path: Path | None = None
     saida_json: bool = False
     #: Chamado quando a rodada foi reexecutada na geração em uso (o filho já imprimiu).
-    ao_reexecutar: Callable[[], None] | None = None
+    ao_reexecutar: Callable[[], None] | None = field(default=None, compare=False)
 
 
 def run_source(

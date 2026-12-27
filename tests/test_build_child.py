@@ -228,6 +228,65 @@ def test_child_skips_the_build_when_the_run_is_already_complete(
     assert build.audit_path(folders, SOURCE, "r-1").exists()
 
 
+def _run_lines(folders: Folders, run_id: str) -> list[dict[str, Any]]:
+    path = folders.lake / ".build" / f"{run_id}.jsonl"
+    if not path.exists():
+        return []
+    return [json.loads(x) for x in path.read_text().splitlines() if x]
+
+
+def test_an_interrupted_rebuild_resumes_the_same_lake_run_with_force(
+    ctx: RealContext, folders: Folders, tmp_path: Path, control: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    """O mesmo ``build_run_id`` com ``force``: as tarefas ok não se refazem."""
+    from quantilica.analytics import lake_build as analytics_build
+
+    assert analytics_build.RESUMES_FORCED_RUN is True
+    settings = BuildSettings(workers=2, timeout=120.0)
+    configure(
+        monkeypatch, tmp_path, control,
+        datasets=["ds1", "ds2"], behavior_by_dataset={"ds2": "slow"}, seconds=600,
+    )  # fmt: skip
+    report = put_view(folders)
+    results: list[Any] = []
+    worker = threading.Thread(
+        target=lambda: results.append(
+            run_build(ctx, build_input(report, force=True, settings=settings))
+        )
+    )
+    worker.start()
+    try:
+        wait_for(control / "started")
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline and not any(
+            r.get("dataset") == "ds1" and r.get("status") == "ok"
+            for r in _run_lines(folders, "r-1")
+        ):
+            time.sleep(0.05)
+        ctx.interrupted.set()
+    finally:
+        worker.join(120)
+    (first,) = results
+    assert first.status is BuildStatus.INTERRUPTED
+    assert not build_child.run_is_complete(folders.lake, "r-1")
+    assert _run_lines(folders, "r-1")[0]["force"] is True
+
+    ctx.interrupted.clear()
+    configure(monkeypatch, tmp_path, control, datasets=["ds1", "ds2"])
+    second = run_build(ctx, build_input(report, force=True, settings=settings))
+
+    assert second.status is BuildStatus.APPROVED, second.audit or second.reason
+    summary = json.loads(build.summary_path(folders, SOURCE, "r-1").read_text())
+    assert summary["resumed_run"] is True and summary["force"] is True
+    assert summary["sources"][SOURCE]["tasks_already_done"] == 1
+    made = calls(control)
+    assert [c["dataset"] for c in made].count("ds1") == 1
+    assert [c["dataset"] for c in made].count("ds2") == 2
+    assert all(c["force"] for c in made)
+    assert len(list((folders.lake / ".build").glob("*.jsonl"))) == 1
+
+
 def test_converter_errors_exit_one_with_a_report_and_no_audit(
     ctx: RealContext, folders: Folders, tmp_path: Path, control: Path,
     monkeypatch: pytest.MonkeyPatch,

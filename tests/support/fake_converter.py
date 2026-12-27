@@ -11,6 +11,7 @@ que o pai e as tarefas vejam a mesma configuração sem passar estado pelo ``pic
 * ``contract_versions``: mapa por dataset (só serve ao teste de contrato);
 * ``behavior``: ``ok``, ``slow`` (espera ``seconds`` depois de gravar ``started``),
   ``errors`` (devolve mensagens de erro) ou ``raise``;
+* ``behavior_by_dataset``: mapa dataset -> ``behavior``, que vale sobre ``behavior``;
 * ``skip``: nomes de arquivos da visão que o conversor não converte (inconvertíveis);
 * ``control``: pasta onde ficam ``calls.jsonl`` e, em ``slow``, ``started``.
 
@@ -91,7 +92,9 @@ class FakeConverter:
             control.mkdir(parents=True, exist_ok=True)
             with (control / "calls.jsonl").open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps({"dataset": dataset, "force": force}) + "\n")
-        behavior = cfg.get("behavior", "ok")
+        behavior = cfg.get("behavior_by_dataset", {}).get(dataset) or cfg.get(
+            "behavior", "ok"
+        )
         if behavior == "raise":
             raise ValueError("falha de mentira")
         if behavior == "slow":

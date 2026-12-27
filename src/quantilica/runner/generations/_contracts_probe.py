@@ -6,6 +6,7 @@ na saída padrão.
 
 * sem argumento: para cada entry point do grupo ``quantilica.lake`` devolve
   ``{fonte: {"conversor", "datasets", "pacote", "versao", "erro"}}``;
+* ``layout``: devolve ``{"lake_layout": n ou null}`` do core da geração;
 * ``ledger``: devolve ``{"ledger_schema": n ou null}`` do runner da geração.
 """
 
@@ -96,8 +97,22 @@ def ledger() -> dict[str, Any]:
     return {"ledger_schema": _version(version)}
 
 
+def layout() -> dict[str, Any]:
+    try:
+        lake = importlib.import_module("quantilica.core.lake")
+        version = getattr(lake, "LAYOUT_VERSION", None)
+    except Exception:  # noqa: BLE001 - core sem o módulo: o layout é desconhecido
+        return {"lake_layout": None}
+    return {"lake_layout": _version(version)}
+
+
 def main(argv: list[str]) -> int:
-    result = ledger() if argv[:1] == ["ledger"] else probe()
+    if argv[:1] == ["ledger"]:
+        result = ledger()
+    elif argv[:1] == ["layout"]:
+        result = layout()
+    else:
+        result = probe()
     sys.stdout.write(json.dumps(result))
     return 0
 

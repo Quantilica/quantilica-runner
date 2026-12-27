@@ -90,13 +90,17 @@ def declaration_dropped(antes: ContractSnapshot, depois: ContractSnapshot) -> bo
 
 def describe_change(antes: ContractSnapshot, depois: ContractSnapshot) -> list[str]:
     """Linhas curtas do que mudou, para a tela de atualização; vazio se nada mudou."""
-    if not contract_changed(antes, depois):
-        return []
-    if antes.conversor is not None and depois.conversor is not None:
-        return [f"contrato {antes.conversor} -> {depois.conversor}"]
     lines: list[str] = []
-    for name in sorted(set(antes.datasets) | set(depois.datasets)):
-        old, new = antes.datasets.get(name), depois.datasets.get(name)
-        if old != new:
-            lines.append(f"datasets: {name} {old or 'novo'} -> {new or 'removido'}")
+    if contract_changed(antes, depois):
+        if antes.conversor is not None and depois.conversor is not None:
+            lines.append(f"contrato {antes.conversor} -> {depois.conversor}")
+        else:
+            for name in sorted(set(antes.datasets) | set(depois.datasets)):
+                old, new = antes.datasets.get(name), depois.datasets.get(name)
+                if old != new:
+                    lines.append(
+                        f"datasets: {name} {old or 'novo'} -> {new or 'removido'}"
+                    )
+    if layout_changed(antes, depois):
+        lines.append(f"layout {antes.layout} -> {depois.layout}")
     return lines

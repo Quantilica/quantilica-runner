@@ -37,6 +37,7 @@ from quantilica.runner.generations.contracts import (
     clean_environment,
     contracts_json,
     read_contracts,
+    read_lake_layout,
     read_ledger_schema,
     run_command,
     tail,
@@ -116,6 +117,7 @@ class CheckReport:
     capabilities: Capabilities = field(default_factory=Capabilities)
     contracts: Mapping[str, ProbeEntry] = field(default_factory=dict)
     ledger_schema: int | None = None
+    lake_layout: int | None = None
 
     @property
     def ok(self) -> bool:
@@ -442,7 +444,13 @@ def run_checks(
                 schema = read_ledger_schema(python, env=env, runner=runner)
             except ProbeError:
                 schema = None
-    return CheckReport(results, capabilities, entries or {}, schema)
+        layout: int | None = None
+        if entries is not None:
+            try:
+                layout = read_lake_layout(python, env=env, runner=runner)
+            except ProbeError:
+                layout = None
+    return CheckReport(results, capabilities, entries or {}, schema, layout)
 
 
 # --- geracao.json e selagem ----------------------------------------------------------
@@ -476,6 +484,7 @@ def generation_info(
         "contratos": contracts_json(report.contracts),
         "runner": normalized.get("quantilica-runner"),
         "ledger_schema": report.ledger_schema,
+        "layout_lake": report.lake_layout,
     }
 
 

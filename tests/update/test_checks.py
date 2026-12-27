@@ -339,6 +339,7 @@ def test_generation_info_is_complete_and_readable_by_the_reader(
         Capabilities(True, False, True, False),
         {},
         ledger_schema=4,
+        lake_layout=2,
     )
     stamp = datetime(2026, 12, 26, 14, 11, 29, tzinfo=UTC)
     gen_id = make_generation_id(lock.sha256, stamp)
@@ -371,6 +372,7 @@ def test_generation_info_is_complete_and_readable_by_the_reader(
         "contratos": {},
         "runner": "0.1.0",
         "ledger_schema": 4,
+        "layout_lake": 2,
     }
     base = tmp_path / "geracoes"
     new = begin_generation(base, gen_id)
@@ -439,6 +441,7 @@ class Script:
             "python dir": CommandResult(0, f"{self.managed}\n"),
             "_contracts_probe.py": CommandResult(0, PROBE_OK),
             "_contracts_probe.py ledger": CommandResult(0, '{"ledger_schema": 3}'),
+            "_contracts_probe.py layout": CommandResult(0, '{"lake_layout": 2}'),
             "-c import sys": CommandResult(0, "3.13.18\n"),
             "--version": CommandResult(0, "quantilica 1.0.0"),
             "runner --help": CommandResult(0, "ok"),
@@ -505,6 +508,7 @@ def test_a_clean_run_passes_and_has_a_name_for_every_check(tmp_path: Path) -> No
     assert report.ok, report.format()
     assert [r.name for r in report.results] == [CHECK_NAMES[i] for i in range(1, 9)]
     assert report.ledger_schema == 3
+    assert report.lake_layout == 2
     assert "[ok] 1." in report.format()
 
 

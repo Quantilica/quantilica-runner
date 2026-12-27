@@ -25,6 +25,7 @@ from typing import Any
 
 from quantilica.runner.build import write_rebuild_request
 from quantilica.runner.config import RunnerConfig
+from quantilica.runner.contract_diff import ContractSnapshot
 from quantilica.runner.generations import lockfile
 from quantilica.runner.generations.checks import (
     CheckReport,
@@ -566,8 +567,8 @@ def _update(
         with _exclusive(services, folders, options.wait):
             _refuse_older_schema(folders, gen_id, data.get("ledger_schema"))
             _copy_ledger(services, folders, in_use, data)
-            # Autorização antes da troca: se o processo cair no meio, ela já vale
-            # (é chaveada pelo par antes/depois, então é inofensiva se a troca não ocorrer).
+            # Autorização antes da troca: se o processo cair no meio, ela já vale.
+            # É chaveada pelo par antes/depois, então é inofensiva sem a troca.
             for rebuild in rebuilds:
                 write_rebuild_request(folders, rebuild.source, rebuild.request(now))
             finalize_generation(new, data)
@@ -595,7 +596,20 @@ def _rebuilds(
 ) -> list[Rebuild]:
     converters = [s.id for s in sources if s.converts]
     before = previous_contracts(folders, converters, in_use.data if in_use else None)
+    new_layout = data.get("layout_lake")
     after = snapshots_of(data.get("contratos"))
+    if type(new_layout) is int and new_layout >= 1:
+        after = {
+            name: ContractSnapshot(snap.conversor, snap.datasets, new_layout)
+            for name, snap in after.items()
+        }
+    else:
+        after = {
+            name: ContractSnapshot(snap.conversor, snap.datasets, before[name].layout)
+            if name in before
+            else snap
+            for name, snap in after.items()
+        }
     return diff_contracts(before, after, converters=converters)
 
 

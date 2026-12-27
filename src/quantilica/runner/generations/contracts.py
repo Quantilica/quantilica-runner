@@ -32,6 +32,7 @@ from quantilica.runner.contract_diff import (
     ContractSnapshot,
     contract_changed,
     describe_change,
+    layout_changed,
 )
 from quantilica.runner.costs import Cost, cost_of
 from quantilica.runner.paths import Folders
@@ -227,6 +228,18 @@ def read_ledger_schema(
     return value if type(value) is int else None
 
 
+def read_lake_layout(
+    python: Path,
+    *,
+    env: Mapping[str, str],
+    runner: CommandRunner = run_command,
+) -> int | None:
+    """Versão do layout do lake do core da geração (``None`` se não souber)."""
+    raw = run_probe(python, mode="layout", env=env, runner=runner)
+    value = raw.get("lake_layout") if isinstance(raw, Mapping) else None
+    return value if type(value) is int else None
+
+
 def contracts_json(entries: Mapping[str, ProbeEntry]) -> dict[str, Any]:
     """O campo ``contratos`` do ``geracao.json``, por fonte."""
     return {name: entry.contratos() for name, entry in sorted(entries.items())}
@@ -254,6 +267,8 @@ class Rebuild:
             contrato_antes=self.antes.contratos(),
             contrato_depois=self.depois.contratos(),
             autorizada=True,
+            layout_antes=self.antes.layout,
+            layout_depois=self.depois.layout,
         )
 
 
@@ -281,7 +296,7 @@ def diff_contracts(
     found: list[Rebuild] = []
     for name in names:
         before, after = antes[name], depois[name]
-        if contract_changed(before, after):
+        if contract_changed(before, after) or layout_changed(before, after):
             found.append(
                 Rebuild(
                     name, before, after, tuple(describe_change(before, after)),
@@ -311,13 +326,20 @@ def snapshots_of(contratos: Any, layout: int = 1) -> dict[str, ContractSnapshot]
     return found
 
 
+def _layout_of(data: Mapping[str, Any] | None) -> int:
+    value = data.get("layout_lake") if data else None
+    return value if type(value) is int and value >= 1 else 1
+
+
 def previous_contracts(
     folders: Folders,
     sources: Sequence[str],
     in_use: Mapping[str, Any] | None,
 ) -> dict[str, ContractSnapshot]:
     """O ``antes`` da tela: o estado do último build; sem ele, o da geração em uso."""
-    fallback = snapshots_of(in_use.get("contratos") if in_use else None)
+    fallback = snapshots_of(
+        in_use.get("contratos") if in_use else None, _layout_of(in_use)
+    )
     found: dict[str, ContractSnapshot] = {}
     for name in sources:
         state: BuildState | None

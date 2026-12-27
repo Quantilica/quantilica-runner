@@ -125,6 +125,7 @@ class Rig:
         self.out: list[str] = []
         self.ok = True
         self.schema: int | None = None
+        self.layout: int | None = None
         self.contracts: dict[str, dict[str, Any]] = {}
         self.backups: list[tuple[Path, Path, Path]] = []
         self.counter = 0
@@ -144,7 +145,12 @@ class Rig:
             )
             for name, c in self.contracts.items()
         }
-        return CheckReport(results, contracts=entries, ledger_schema=self.schema)
+        return CheckReport(
+            results,
+            contracts=entries,
+            ledger_schema=self.schema,
+            lake_layout=self.layout,
+        )
 
     def backup(self, python: Path, db_path: Path, dest: Path) -> Path:
         self.backups.append((python, db_path, dest))
@@ -896,3 +902,20 @@ def test_the_authorization_is_recorded_before_the_swap(changing: Rig) -> None:
         rig.update(LOCK_B, yes=True, services=rig.services(hooks=hooks))
     assert seen == [True]
     assert load_rebuild_request(rig.folders, "fk") is not None
+
+
+def test_a_lake_layout_change_is_on_the_screen_and_asks_confirmation(rig: Rig) -> None:
+    rig.contracts = contract(2, ds1=1)
+    rig.layout = 1
+    rig.update(LOCK_A)
+    rig.layout = 2
+    before = (rig.generations(), rig.current(), rig.history())
+    outcome = rig.update(LOCK_B)
+    assert outcome.exit_code == 20
+    assert (rig.generations(), rig.current(), rig.history()) == before
+    assert "layout 1 -> 2" in "\n".join(rig.out)
+    confirmed = rig.update(LOCK_B, yes=True)
+    assert confirmed.exit_code == 0
+    request = load_rebuild_request(rig.folders, "fk")
+    assert request is not None
+    assert (request.layout_antes, request.layout_depois) == (1, 2)

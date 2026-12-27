@@ -371,10 +371,15 @@ def test_a_new_or_removed_dataset_counts() -> None:
     assert found[1].changes == ("datasets: ds2 1 -> removido",)
 
 
-def test_layout_alone_is_not_a_contract_change() -> None:
+def test_layout_alone_asks_for_a_rebuild_and_the_request_carries_it() -> None:
     before = ContractSnapshot(2, {"a": 1}, layout=1)
     after = ContractSnapshot(2, {"a": 1}, layout=2)
-    assert diff_contracts({"x": before}, {"x": after}) == []
+    (found,) = diff_contracts({"x": before}, {"x": after})
+    assert found.changes == ("layout 1 -> 2",)
+    request = found.request()
+    assert request.authorizes(before, after)
+    assert not request.authorizes(before, ContractSnapshot(2, {"a": 1}, layout=3))
+    assert diff_contracts({"x": before}, {"x": before}) == []
 
 
 def test_new_removed_and_unlinked_sources_do_not_rebuild() -> None:

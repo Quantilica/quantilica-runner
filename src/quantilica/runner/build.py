@@ -178,6 +178,10 @@ def record_unchanged(
 # --- Pedido de reconstrução ----------------------------------------------------
 
 
+def _optional_int(value: Any) -> int | None:
+    return value if type(value) is int else None
+
+
 @dataclass(frozen=True)
 class RebuildRequest:
     """``estado/reconstrucao/<fonte>.json``."""
@@ -187,6 +191,8 @@ class RebuildRequest:
     contrato_antes: Mapping[str, Any] | None
     contrato_depois: Mapping[str, Any] | None
     autorizada: bool
+    layout_antes: int | None = None
+    layout_depois: int | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -195,6 +201,8 @@ class RebuildRequest:
             "contrato_antes": self.contrato_antes,
             "contrato_depois": self.contrato_depois,
             "autorizada": self.autorizada,
+            "layout_antes": self.layout_antes,
+            "layout_depois": self.layout_depois,
         }
 
     @classmethod
@@ -210,10 +218,16 @@ class RebuildRequest:
             contrato_antes=data.get("contrato_antes"),
             contrato_depois=data.get("contrato_depois"),
             autorizada=data.get("autorizada") is True,
+            layout_antes=_optional_int(data.get("layout_antes")),
+            layout_depois=_optional_int(data.get("layout_depois")),
         )
 
     def authorizes(self, antes: ContractSnapshot, depois: ContractSnapshot) -> bool:
         """Autorizada **para esse par**: contrato que muda de novo a invalida."""
+        if antes.layout != depois.layout and (
+            self.layout_antes != antes.layout or self.layout_depois != depois.layout
+        ):
+            return False
         return (
             self.autorizada
             and self.origem == "contrato"

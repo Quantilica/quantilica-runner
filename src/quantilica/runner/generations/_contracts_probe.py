@@ -72,7 +72,7 @@ def _entry(ep: metadata.EntryPoint) -> dict[str, Any]:
     }
     try:
         converter = ep.load()
-    except BaseException as exc:  # noqa: BLE001 - qualquer falha de carga é o achado
+    except BaseException as exc:  # noqa: BLE001 - qualquer falha de carga é registrada
         entry["erro"] = f"{type(exc).__name__}: {exc}"
         return entry
     entry["conversor"] = _version(getattr(converter, "contract_version", None))

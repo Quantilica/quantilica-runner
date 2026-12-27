@@ -435,6 +435,19 @@ def test_retention_removes_read_only_trees(tmp_path: Path) -> None:
     assert not old.exists()
 
 
+def test_a_removal_interrupted_midway_is_finished_by_the_next_sweep(
+    tmp_path: Path,
+) -> None:
+    # sobra o que um apagamento interrompido deixa: sem venv/bin, com marcas de selo
+    left = tmp_path / f"{layout.DISCARD_PREFIX}{gid(1)}"
+    left.mkdir()
+    (left / "geracao.json").write_text("{}")
+    (left / CHECKED_NAME).write_text("")
+    assert layout.list_generations(tmp_path) == []
+    sweep_dead_mountings(tmp_path)
+    assert not left.exists()
+
+
 # --- varredura de montagens mortas ----------------------------------------------------------
 
 

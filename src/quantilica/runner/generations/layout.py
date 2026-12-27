@@ -489,10 +489,39 @@ def apply_retention(
     for gen_id in candidates:
         if gen_id in live:
             continue
-        _rmtree(base / gen_id)
+        _discard(base, gen_id)
         removed.append(gen_id)
     kept = tuple(g for g in usable if g not in removed)
     return RetentionResult(tuple(removed), tuple(sorted(live)), kept)
+
+
+DISCARD_PREFIX = ".removendo-"
+
+
+def _discard(base: Path, gen_id: str) -> None:
+    """Tira a pasta do conjunto de gerações com um rename e só então a apaga.
+
+    Se o processo cair no meio do apagamento, o que sobra já não tem nome de geração
+    e a próxima varredura (:func:`sweep_discarded`) termina o serviço.
+    """
+    target = base / f"{DISCARD_PREFIX}{gen_id}"
+    os.rename(base / gen_id, target)
+    _rmtree(target)
+
+
+def sweep_discarded(base: Path) -> list[str]:
+    """Apaga as pastas de descarte que um apagamento interrompido deixou."""
+    try:
+        names = sorted(
+            e.name
+            for e in os.scandir(base)
+            if e.name.startswith(DISCARD_PREFIX) and e.is_dir(follow_symlinks=False)
+        )
+    except OSError:
+        return []
+    for name in names:
+        _rmtree(base / name)
+    return names
 
 
 def _mounting_owner(folder: Path) -> tuple[int, int] | None:
@@ -513,6 +542,7 @@ def sweep_dead_mountings(base: Path, *, proc: Path = Path("/proc")) -> list[str]
     não existe mais ou tem outro ``starttime``. Nunca toca a ``atual``, uma pasta que o
     histórico cita ou uma com ``CONFERIDA``. Pasta sem ``MONTANDO`` legível fica.
     """
+    sweep_discarded(base)
     cited = history_ids(base)
     current = current_id(base)
     removed: list[str] = []

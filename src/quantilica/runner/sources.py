@@ -23,11 +23,12 @@ _KEYS = (
     "subpasta_bruto",
     "plano_excluido",
     "restricao",
+    "dados_pessoais",
     "cadencia",
     "tls_legado",
 )
 _REQUIRED = tuple(key for key in _KEYS if key != "cadencia")
-_BOOLS = ("plano_excluido", "restricao", "tls_legado")
+_BOOLS = ("plano_excluido", "restricao", "dados_pessoais", "tls_legado")
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,7 @@ class Source:
     subpasta_bruto: str
     plano_excluido: bool
     restricao: bool
+    dados_pessoais: bool
     cadencia: str | None
     tls_legado: bool
 
@@ -88,6 +90,7 @@ def _source(sid: str, raw: object) -> Source:
         subpasta_bruto=_text(raw, "subpasta_bruto", where),
         plano_excluido=raw["plano_excluido"],
         restricao=raw["restricao"],
+        dados_pessoais=raw["dados_pessoais"],
         cadencia=cadencia,
         tls_legado=raw["tls_legado"],
     )
@@ -167,6 +170,11 @@ def known_sources() -> frozenset[str]:
 def restricted_sources() -> frozenset[str]:
     """Ids das fontes de redistribuição restrita, que exigem aceite explícito."""
     return frozenset(sid for sid, s in load_sources().items() if s.restricao)
+
+
+def personal_data_sources() -> frozenset[str]:
+    """Ids das fontes com dados que identificam pessoas naturais (só aviso)."""
+    return frozenset(sid for sid, s in load_sources().items() if s.dados_pessoais)
 
 
 def sources_by_pool(pool: str, among: Collection[str] | None = None) -> list[Source]:

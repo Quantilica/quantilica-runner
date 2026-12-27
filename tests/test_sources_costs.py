@@ -18,6 +18,7 @@ from quantilica.runner.sources import (
     load_sources,
     parse_sources,
     resolve_source,
+    personal_data_sources,
     restricted_sources,
     sources_by_pool,
 )
@@ -42,6 +43,7 @@ def _source_body(**over: Any) -> dict[str, Any]:
         "subpasta_bruto": "x",
         "plano_excluido": False,
         "restricao": False,
+        "dados_pessoais": False,
         "tls_legado": False,
     }
     body.update(over)
@@ -83,7 +85,7 @@ def test_table_pools_are_known() -> None:
 def test_table_copies_only_the_listed_fields() -> None:
     allowed = {
         "distribuicao", "aliases", "pool", "subpasta_bruto", "plano_excluido",
-        "restricao", "cadencia", "tls_legado",
+        "restricao", "dados_pessoais", "cadencia", "tls_legado",
     }  # fmt: skip
     for sid, body in _raw("sources.toml")["fontes"].items():
         assert set(body) <= allowed, sid
@@ -92,6 +94,21 @@ def test_table_copies_only_the_listed_fields() -> None:
 
 def test_restricted_sources() -> None:
     assert restricted_sources() == frozenset({"b3"})
+
+
+def test_every_source_declares_personal_data() -> None:
+    for sid, body in _raw("sources.toml")["fontes"].items():
+        assert isinstance(body["dados_pessoais"], bool), sid
+
+
+def test_personal_data_sources() -> None:
+    assert personal_data_sources() == frozenset(
+        {
+            "anac", "antt", "camara", "capes", "cvm", "datasus", "pgfn",
+            "rfb-cnpj", "transparencia-sp", "tse",
+        }
+    )  # fmt: skip
+    assert not personal_data_sources() & restricted_sources()
 
 
 def test_known_facts_survive() -> None:
@@ -142,6 +159,8 @@ def test_parse_refuses_other_subdir() -> None:
     [
         {"pool": "outro"},
         {"restricao": "sim"},
+        {"dados_pessoais": "sim"},
+        {"dados_pessoais": 1},
         {"aliases": "a"},
         {"extra": 1},
         {"distribuicao": ""},
@@ -150,6 +169,13 @@ def test_parse_refuses_other_subdir() -> None:
 def test_parse_refuses_bad_fields(over: dict[str, Any]) -> None:
     with pytest.raises(ConfigError):
         parse_sources({"fontes": {"x": _source_body(**over)}})
+
+
+def test_parse_refuses_missing_personal_data_field() -> None:
+    body = _source_body()
+    del body["dados_pessoais"]
+    with pytest.raises(ConfigError, match="dados_pessoais"):
+        parse_sources({"fontes": {"x": body}})
 
 
 def test_parse_refuses_missing_field() -> None:

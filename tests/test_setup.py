@@ -22,7 +22,11 @@ from quantilica.runner.setup import (
     parse_uv_version,
     run_setup,
 )
-from quantilica.runner.sources import known_sources, restricted_sources
+from quantilica.runner.sources import (
+    known_sources,
+    personal_data_sources,
+    restricted_sources,
+)
 
 runner = CliRunner()
 RESTRICTED = sorted(restricted_sources())[0]
@@ -427,6 +431,58 @@ def test_no_warning_when_every_source_is_measured(world: World) -> None:
     opts = world.options(fontes=["pdet"], papeis=["pdet=coletar,converter"])
     run_setup(opts, world.services())
     assert "Aviso da primeira carga" not in world.text
+
+
+# --- aviso de dados pessoais ------------------------------------------------------
+
+NOTICE = "Aviso sobre dados pessoais"
+
+
+def test_personal_data_notice_lists_the_chosen_sources_and_keeps_exit_code(
+    world: World, tmp_path: Path
+) -> None:
+    clean = run_setup(world.options(), world.services())
+    other = World(tmp_path / "outro")
+    opts = other.options(
+        fontes=["tse", "pgfn", "rtn"],
+        papeis=["tse=coletar", "pgfn=coletar", "rtn=coletar"],
+    )
+    marked = run_setup(opts, other.services())
+    assert marked.exit_code == clean.exit_code == 0
+    assert NOTICE not in world.text
+    assert NOTICE in other.text
+    assert "as fontes pgfn, tse trazem" in other.text
+    assert "LGPD" in other.text and "redistribuição" in other.text
+    assert other.questions == []
+
+
+def test_personal_data_notice_does_not_ask_in_the_interactive_mode(
+    tmp_path: Path,
+) -> None:
+    world = World(tmp_path, answers=["tse", "coletar", "s"])
+    outcome = run_setup(world.options(fontes=[], papeis=[]), world.services())
+    assert outcome.exit_code == 0, outcome.message
+    assert NOTICE in world.text
+    assert len(world.questions) == 3  # fontes, papéis e a confirmação; o aviso não
+
+
+def test_restricted_acceptance_is_independent_of_the_personal_data_notice(
+    world: World,
+) -> None:
+    assert RESTRICTED not in personal_data_sources()
+    opts = world.options(fontes=[RESTRICTED], papeis=[f"{RESTRICTED}=coletar"])
+    assert run_setup(opts, world.services()).exit_code == 20
+    assert NOTICE not in world.text
+    opts.aceitas = [RESTRICTED]
+    assert run_setup(opts, world.services()).exit_code == 0
+    assert NOTICE not in world.text
+
+
+def test_personal_data_source_asks_no_acceptance(world: World) -> None:
+    opts = world.options(fontes=["tse"], papeis=["tse=coletar"])
+    assert run_setup(opts, world.services()).exit_code == 0
+    cfg = load_config(world.tmp / "runner.toml", known_sources=known_sources())
+    assert not cfg.fontes["tse"].aceite_restricao
 
 
 # --- comando ----------------------------------------------------------------------

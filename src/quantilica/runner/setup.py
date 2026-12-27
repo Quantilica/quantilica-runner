@@ -49,6 +49,7 @@ from quantilica.runner.paths import (
 )
 from quantilica.runner.sources import (
     known_sources,
+    personal_data_sources,
     resolve_source,
     restricted_sources,
 )
@@ -445,6 +446,25 @@ def format_costs(cfg: RunnerConfig) -> list[str]:
     return lines
 
 
+def format_personal_data_notice(cfg: RunnerConfig) -> list[str]:
+    """Aviso das fontes escolhidas com dados pessoais; vazio se não há nenhuma.
+
+    É só um aviso: não bloqueia, não pede resposta e não muda o código de saída.
+    """
+    marked = personal_data_sources()
+    chosen = sorted(i for i, s in cfg.fontes.items() if s.ligada and i in marked)
+    if not chosen:
+        return []
+    return [
+        "Aviso sobre dados pessoais: as fontes " + ", ".join(chosen) + " trazem "
+        "dados que identificam pessoas (nomes, CPF mesmo mascarado ou "
+        "identificadores equivalentes).",
+        "Os dados são públicos na origem, mas quem opera esta instalação responde "
+        "pelo tratamento (LGPD), por quem acessa a pasta de dados e por qualquer "
+        "redistribuição.",
+    ]
+
+
 def activation_commands(units_dir: Path, sources: Sequence[str]) -> list[str]:
     """Os comandos que o usuário roda para ativar as unidades (nada é executado)."""
     lines = [
@@ -589,6 +609,11 @@ def _setup(opts: SetupOptions, services: SetupServices) -> SetupOutcome:
     for line in format_costs(cfg):
         out(line)
     out("")
+    notice = format_personal_data_notice(cfg)
+    for line in notice:
+        out(line)
+    if notice:
+        out("")
 
     if answers is not None and answers.asked and not opts.sim:
         confirm = services.ask

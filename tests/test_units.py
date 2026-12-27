@@ -669,3 +669,37 @@ def test_timeout_start_follows_the_configured_disk_pause(tmp_path: Path) -> None
         return seconds
 
     assert total("3h") - total("1h") == 2 * 2 * 3600
+
+
+def test_default_build_limits_split_the_pool_memory_between_workers() -> None:
+    from quantilica.runner.units import _pool_memory as pool_memory
+    from quantilica.runner.units import _pool_of, default_build_limits
+
+    cfg = parse_config(
+        {
+            "versao": 1,
+            "host": {"id": "a3f9c21b"},
+            "dados": {"pasta": "/d"},
+            "fontes": {"rtn": {"papel": ["converter"]}},
+        }
+    )
+    total = 64 * 2**30
+    limits = default_build_limits(cfg, cfg.fontes["rtn"], total, lambda: 8)
+    assert limits is not None
+    workers, per_worker = limits
+    assert workers == 4
+    assert (
+        0 < workers * per_worker <= pool_memory(cfg, _pool_of(cfg.fontes["rtn"]), total)
+    )
+    only_collect = parse_config(
+        {
+            "versao": 1,
+            "host": {"id": "a3f9c21b"},
+            "dados": {"pasta": "/d"},
+            "fontes": {"rtn": {"papel": ["coletar"]}},
+        }
+    )
+    assert (
+        default_build_limits(only_collect, only_collect.fontes["rtn"], total, lambda: 8)
+        is None
+    )

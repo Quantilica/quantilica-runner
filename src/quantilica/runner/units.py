@@ -161,6 +161,31 @@ def _build_memory(
     return workers, memory
 
 
+def default_build_limits(
+    cfg: RunnerConfig,
+    source: SourceConfig,
+    total: int,
+    cpus: Callable[[], int | None],
+) -> tuple[int, int] | None:
+    """``(workers, memória por tarefa)`` quando a fonte converte sem memória nem perfil.
+
+    Sem teto por tarefa, cada worker da conversão usaria quase toda a memória visível
+    e a soma passaria do ``MemoryMax`` da unidade. Aqui a memória do pool, já sem a
+    margem, é dividida entre os workers.
+    """
+    build = source.build
+    if "converter" not in source.papel or build.memoria is not None:
+        return None
+    if build.perfil is not None:
+        return None
+    workers = build.workers or max(1, min(4, (cpus() or 2) // 2))
+    ceiling = int(total * MEMORY_CEILING)
+    budget = min(_pool_memory(cfg, _pool_of(source), total), ceiling)
+    usable = max(budget - BUILD_MEMORY_MARGIN, budget // 2)
+    per_worker = max(usable // workers, _MIB)
+    return workers, per_worker // _MIB * _MIB
+
+
 def _memory_max(
     cfg: RunnerConfig,
     source: SourceConfig,

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -52,6 +53,7 @@ from quantilica.runner.ledgerapi import CurrentVersion, LeaseHeld, LedgerAccess
 from quantilica.runner.pools import HeldSlot
 from quantilica.runner.run import exitcodes, state
 from quantilica.runner.run.context import RoundContext, StageResult
+from quantilica.runner.units import default_build_limits
 from quantilica.runner.view import ViewReport, build_view
 
 #: Pool dos slots da conversão.
@@ -270,9 +272,18 @@ def _flags(ctx: RoundContext) -> Flags:
 
 def _settings(ctx: RoundContext) -> BuildSettings:
     config = ctx.source_config.build
+    workers, memory = config.workers, config.memoria
+    limits = default_build_limits(
+        ctx.cfg,
+        ctx.source_config,
+        ctx.services.meminfo(),
+        ctx.services.cpus or os.cpu_count,
+    )
+    if limits is not None:
+        workers, memory = workers or limits[0], limits[1]
     return BuildSettings(
-        workers=config.workers,
-        memory=config.memoria,
+        workers=workers,
+        memory=memory,
         threads=config.threads,
         profile=config.perfil,
         prevent_sleep=config.manter_acordado,

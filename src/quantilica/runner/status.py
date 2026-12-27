@@ -19,6 +19,7 @@ import importlib
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
@@ -149,10 +150,46 @@ def list_timers(
     return found
 
 
+class LedgerOlder(StatusError):
+    """O banco tem esquema mais velho que o desta geração: só uma rodada o migra."""
+
+    def __init__(self, file_version: int, program_version: int) -> None:
+        super().__init__(
+            f"o ledger está no esquema {file_version} e esta geração usa o "
+            f"{program_version}; o status não migra o banco, a próxima rodada o faz."
+        )
+
+
+def _file_schema(path: Path) -> int | None:
+    """``user_version`` do banco, aberto só para leitura; ``None`` se não dá."""
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5.0)
+    except sqlite3.Error:
+        return None
+    try:
+        row = conn.execute("PRAGMA user_version").fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
+    return row[0] if row and isinstance(row[0], int) else None
+
+
 def open_ledger(cfg: RunnerConfig, folders: Folders) -> Any:
-    """Abre o ledger embutido da instalação (só a geração faz isto)."""
+    """Abre o ledger embutido da instalação (só a geração faz isto).
+
+    Um banco de esquema diferente do da geração não é aberto: abrir migraria o
+    arquivo e tiraria a volta barata para a geração anterior.
+    """
     api = importlib.import_module("quantilica.runner.ledgerapi")
     errors = importlib.import_module("quantilica.runner.ledger.errors")
+    schema = importlib.import_module("quantilica.runner.ledger.schema")
+    found = _file_schema(folders.ledger_db)
+    if found is not None:
+        if found > schema.SCHEMA_VERSION:
+            raise LedgerTooNew(found, schema.SCHEMA_VERSION)
+        if found < schema.SCHEMA_VERSION:
+            raise LedgerOlder(found, schema.SCHEMA_VERSION)
     try:
         return api.EmbeddedLedgerAccess.open(cfg, folders)
     except errors.SchemaTooNew as error:

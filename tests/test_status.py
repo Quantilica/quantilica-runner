@@ -510,3 +510,21 @@ def test_delegate_returns_none_when_the_executable_cannot_start(tmp_path: Path) 
         status_module.delegate(tmp_path / "nada", [], config_path=None, run=fail)
         is None
     )
+
+
+def test_status_does_not_migrate_an_older_ledger(tmp_path: Path) -> None:
+    from quantilica.runner.ledger import schema
+
+    cfg, folders = setup(tmp_path)
+    folders.ledger.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(folders.ledger_db)
+    conn.execute(f"PRAGMA user_version = {schema.SCHEMA_VERSION - 1}")
+    conn.commit()
+    conn.close()
+    with pytest.raises(status_module.LedgerOlder):
+        status_module.open_ledger(cfg, folders)
+    conn = sqlite3.connect(folders.ledger_db)
+    assert conn.execute("PRAGMA user_version").fetchone() == (
+        schema.SCHEMA_VERSION - 1,
+    )
+    conn.close()

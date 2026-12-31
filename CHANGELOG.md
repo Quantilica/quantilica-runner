@@ -36,7 +36,21 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 - A mensagem do 403 de lote por fonte fora da lista de coleta diz o que fazer; o
   código de status e o formato do corpo do erro não mudam.
+- O `geracao.json` e a tela do `update` listam só os pacotes que o lock instala nesta
+  plataforma: as entradas com marcador que não vale aqui (outro sistema ou outro
+  Python) saem da lista e da contagem. O lock em si não muda, e o `lock` segue
+  contando todas as entradas. Passa a depender de `packaging`.
+- Os índices do `uv lock` vão pelas variáveis `UV_DEFAULT_INDEX`, `UV_INDEX` e
+  `UV_INDEX_STRATEGY`, e não mais pela linha de comando: uma credencial na URL do
+  índice deixa de aparecer no `argv` do processo e na mensagem de falha.
+- Classificador do Python 3.14 no `pyproject.toml`.
 
 ### Pendente
+
+- O `--help` dos subcomandos carrega `pydantic` com o `typer` 0.35 ou mais novo: é o
+  próprio `typer` que o importa para converter os parâmetros (com o 0.20 não carrega).
+  Nenhum módulo do runner o importa; só o `runner --help` segue leve.
+- O `status` abre o ledger embutido com uma transação de escrita na chave local
+  (`ensure_local_key`); ficar só leitura pede um modo somente leitura no servidor.
 
 - A coleta de produção: o pacote traz só a interface e o ponto de extensão.

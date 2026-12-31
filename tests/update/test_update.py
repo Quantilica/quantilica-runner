@@ -277,6 +277,22 @@ def test_dry_run_creates_nothing(rig: Rig) -> None:
     assert (rig.generations(), rig.current(), rig.history()) == before
 
 
+def test_packages_of_other_platforms_are_not_listed(rig: Rig) -> None:
+    foreign = (
+        '\n[[packages]]\nname = "fk-fora"\nversion = "9"\n'
+        f"marker = \"sys_platform != '{sys.platform}'\"\n"
+        'wheels = [{ url = "file:///y.whl", hashes = { sha256 = "bb" } }]\n'
+    )
+    text = LOCK_A + foreign
+    dry = rig.update(text, dry_run=True)
+    assert "2 de 2 pacotes mudam" in dry.message
+    outcome = rig.update(text)
+    assert outcome.exit_code == 0, outcome.message
+    data = read_current(rig.folders.geracoes).data
+    assert data["pacotes"] == {"fk-cli": "1", "fk-fetcher": "1"}
+    assert not any("fk-fora" in line for line in rig.out)
+
+
 def test_retention_keeps_the_newest_and_the_destination(rig: Rig) -> None:
     ids = [rig.update(text).generation for text in (LOCK_A, LOCK_B, LOCK_C)]
     ids.append(rig.update(LOCK_A, force=True, keep=2).generation)
@@ -414,8 +430,9 @@ def test_generated_lock_uses_indexes_and_the_linked_sources(tmp_path: Path) -> N
     assert outcome.exit_code == 0, outcome.message
     lock_call = next(c for c in calls if c[0][:1] == ["lock"])
     args = lock_call[0]
-    assert args[args.index("--default-index") + 1] == "https://b.example/simple/"
-    assert args[args.index("--index") + 1] == "https://q.example/simple/"
+    assert lock_call[1]["UV_DEFAULT_INDEX"] == "https://b.example/simple/"
+    assert lock_call[1]["UV_INDEX"] == "https://q.example/simple/"
+    assert "--index" not in args and "--default-index" not in args
     assert "--managed-python" in args and args[args.index("--python") + 1] == PY
     assert lock_call[1]["UV_NO_CONFIG"] == "1"
     data = read_current(rig.folders.geracoes).data

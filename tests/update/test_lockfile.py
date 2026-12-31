@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import sys
 import tempfile
 import urllib.request
 import zipfile
@@ -113,6 +114,47 @@ def test_validate_lock_reads_python_packages_and_sha() -> None:
     assert info.package_versions == {"alfa": "1.0.0", "beta": "2.0.0"}
     assert info.sha256 == lockfile.lock_sha256(LOCK_OK.encode())
     assert validate_lock(LOCK_OK.encode()).sha256 == info.sha256
+
+
+def test_validate_lock_lists_only_what_this_platform_installs() -> None:
+    here = sys.platform
+    text = LOCK_OK + (
+        f"""
+[[packages]]
+name = "so-aqui"
+version = "3.0.0"
+marker = "sys_platform == '{here}'"
+wheels = [{{ url = "file:///x/a.whl", hashes = {{ sha256 = "dd" }} }}]
+
+[[packages]]
+name = "so-fora"
+version = "4.0.0"
+marker = "sys_platform != '{here}'"
+wheels = [{{ url = "file:///x/b.whl", hashes = {{ sha256 = "ee" }} }}]
+
+[[packages]]
+name = "python-velho"
+version = "5.0.0"
+marker = "python_full_version < '3.12'"
+wheels = [{{ url = "file:///x/c.whl", hashes = {{ sha256 = "ff" }} }}]
+
+[[packages]]
+name = "marcador-torto"
+version = "6.0.0"
+marker = "isto nao e um marcador"
+wheels = [{{ url = "file:///x/d.whl", hashes = {{ sha256 = "11" }} }}]
+"""
+    )
+    info = validate_lock(text)
+    assert info.package_versions == {
+        "alfa": "1.0.0",
+        "beta": "2.0.0",
+        "so-aqui": "3.0.0",
+        "marcador-torto": "6.0.0",
+    }
+    # o lock em si segue inteiro: o `lock` conta tudo, e o sha não muda
+    assert len(info.packages) == 6
+    assert info.sha256 == lockfile.lock_sha256(text)
 
 
 @pytest.mark.parametrize(
@@ -315,7 +357,7 @@ def test_uv_environment_keeps_downloads_and_drops_conflicting_preference() -> No
     assert "UV_MANAGED_PYTHON" not in lockfile.uv_environment({}, only_managed=False)
 
 
-def test_generate_lock_calls_uv_with_indexes_on_command_line(tmp_path: Path) -> None:
+def test_generate_lock_calls_uv_with_indexes_in_the_environment(tmp_path: Path) -> None:
     runner = FakeRunner()
     work = tmp_path / "projeto"
     # o ``uv export`` de mentira não escreve nada: o módulo lê o arquivo depois
@@ -335,9 +377,10 @@ def test_generate_lock_calls_uv_with_indexes_on_command_line(tmp_path: Path) -> 
     assert argv[:2] == ["uv", "lock"] and cwd == work
     assert argv[argv.index("--python") + 1] == "3.13.18"
     assert "--managed-python" in argv
-    assert argv[argv.index("--default-index") + 1] == "file:///base/simple/"
-    assert argv[argv.index("--index") + 1] == "file:///qt/simple/"
-    assert argv[argv.index("--index-strategy") + 1] == "first-index"
+    assert "--default-index" not in argv and "--index" not in argv
+    assert env["UV_DEFAULT_INDEX"] == "file:///base/simple/"
+    assert env["UV_INDEX"] == "file:///qt/simple/"
+    assert env["UV_INDEX_STRATEGY"] == "first-index"
     assert env["UV_NO_CONFIG"] == "1"
     assert export_call[0][:2] == ["uv", "export"]
     assert "--frozen" in export_call[0] and "--no-emit-project" in export_call[0]
@@ -345,6 +388,28 @@ def test_generate_lock_calls_uv_with_indexes_on_command_line(tmp_path: Path) -> 
     assert 'requires-python = "==3.13.18"' in project
     assert '"quantilica-runner[lake]"' in project and '"rtn-fetcher"' in project
     assert project.count('"quantilica-cli"') == 1
+
+
+def test_generate_lock_keeps_index_credentials_out_of_the_command_line(
+    tmp_path: Path,
+) -> None:
+    runner = FakeRunner()
+    work = tmp_path / "projeto"
+    work.mkdir()
+    (work / "pylock.toml").write_text(LOCK_OK)
+    generate_lock(
+        fake_uv(runner),
+        python="3.13.18",
+        requirements=["x"],
+        index_base="https://usuario:segredo-base@b.example/simple/",
+        index_quantilica="https://usuario:segredo-qt@q.example/simple/",
+        workdir=work,
+    )
+    for argv, _env, _ in runner.calls:
+        assert not any("segredo" in part for part in argv)
+    lock_env = runner.calls[0][1]
+    assert "segredo-base" in lock_env["UV_DEFAULT_INDEX"]
+    assert "segredo-qt" in lock_env["UV_INDEX"]
 
 
 def test_generate_lock_refuses_inexact_python(tmp_path: Path) -> None:

@@ -326,6 +326,25 @@ def test_make_read_only_only_touches_regular_files_and_never_follows_links(
     assert shared.read_text() == "binário"
 
 
+def test_generation_info_leaves_out_packages_of_other_platforms() -> None:
+    lock = LockInfo(
+        "3.13.18",
+        "ab" * 32,
+        (("fk-cli", "1.0.0"), ("fk-win", "2.0.0")),
+        (("fk-cli", "1.0.0"),),
+    )
+    info = generation_info(
+        generation_id="g",
+        created_at=datetime(2026, 12, 26, tzinfo=UTC),
+        lock=lock,
+        origin=LockOrigin("url", "https://exemplo.test/lock.toml"),
+        uv_version="0.13.14",
+        sources=[FK],
+        report=checks.CheckReport((), Capabilities(True, True, True, True), {}),
+    )
+    assert info["pacotes"] == {"fk-cli": "1.0.0"}
+
+
 def test_generation_info_is_complete_and_readable_by_the_reader(
     tmp_path: Path,
 ) -> None:

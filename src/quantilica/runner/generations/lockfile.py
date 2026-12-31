@@ -31,6 +31,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any, Literal
 
+from packaging.markers import InvalidMarker, Marker, UndefinedEnvironmentName
+
 EXIT_FAILED = 1
 
 LOCK_NAME = "pylock.toml"
@@ -286,16 +288,17 @@ def _project_text(python: str, requirements: Sequence[str]) -> str:
     )
 
 
-def index_args(index_base: str, index_quantilica: str) -> list[str]:
-    """Índices pela linha de comando: o da Quantilica vence, o base completa."""
-    return [
-        "--default-index",
-        index_base,
-        "--index",
-        index_quantilica,
-        "--index-strategy",
-        "first-index",
-    ]
+def index_env(index_base: str, index_quantilica: str) -> dict[str, str]:
+    """Índices pelo ambiente do ``uv``: o da Quantilica vence, o base completa.
+
+    Vão por variável, e não pela linha de comando, para que uma credencial na URL do
+    índice não apareça no ``argv`` do processo nem na mensagem de falha do ``uv``.
+    """
+    return {
+        "UV_DEFAULT_INDEX": index_base,
+        "UV_INDEX": index_quantilica,
+        "UV_INDEX_STRATEGY": "first-index",
+    }
 
 
 def generate_lock(
@@ -310,7 +313,7 @@ def generate_lock(
     """Resolve ``requirements`` contra os índices e devolve o texto do ``pylock.toml``.
 
     O ``UV_NO_CONFIG=1`` ignora também o ``pyproject.toml`` do projeto temporário
-    (inclusive tabelas de índice), por isso os índices vão sempre na linha de comando.
+    (inclusive tabelas de índice), por isso os índices vão sempre no ambiente do ``uv``.
     """
     if not _EXACT_VERSION.match(python):
         raise LockNotExact(f"Python sem patch exato: {python!r}")
@@ -330,15 +333,9 @@ def generate_lock(
     )
     extra = {"UV_NO_CONFIG": "1"}
     uv.run(
-        [
-            "lock",
-            "--python",
-            python,
-            "--managed-python",
-            *index_args(index_base, index_quantilica),
-        ],
+        ["lock", "--python", python, "--managed-python"],
         cwd=workdir,
-        extra_env=extra,
+        extra_env={**extra, **index_env(index_base, index_quantilica)},
     )
     out = workdir / LOCK_NAME
     uv.run(
@@ -479,16 +476,38 @@ class LockInfo:
     python: str
     sha256: str
     packages: tuple[tuple[str, str], ...] = field(default=())
+    #: Os pacotes que o lock instala nesta plataforma (``None``: todos). O lock traz
+    #: também os de outras plataformas, com marcador; esses não entram aqui.
+    applicable: tuple[tuple[str, str], ...] | None = None
 
     @property
     def package_versions(self) -> dict[str, str]:
-        return dict(self.packages)
+        """Pacotes e versões que o lock instala nesta plataforma."""
+        return dict(self.packages if self.applicable is None else self.applicable)
 
 
 def lock_sha256(data: bytes | str) -> str:
     """Sha256 em hexadecimal do conteúdo do lock."""
     raw = data.encode("utf-8") if isinstance(data, str) else data
     return hashlib.sha256(raw).hexdigest()
+
+
+def _applies_here(marker: object, python: str) -> bool:
+    """Se o marcador do pacote vale neste sistema, com o Python do lock.
+
+    Marcador ausente, ilegível ou que depende de algo que não conheço conta como
+    "vale": melhor listar de mais do que esconder um pacote instalado.
+    """
+    if not isinstance(marker, str) or not marker.strip():
+        return True
+    try:
+        env = {
+            "python_full_version": python,
+            "python_version": ".".join(python.split(".")[:2]),
+        }
+        return bool(Marker(marker).evaluate(env))
+    except (InvalidMarker, UndefinedEnvironmentName, ValueError):
+        return True
 
 
 def validate_lock(data: bytes | str) -> LockInfo:
@@ -510,16 +529,20 @@ def validate_lock(data: bytes | str) -> LockInfo:
         raise LockError("lock sem lista de pacotes")
     only_source: list[str] = []
     listed: list[tuple[str, str]] = []
+    here: list[tuple[str, str]] = []
     for entry in packages:
         if not isinstance(entry, dict):
             raise LockError("lock com entrada de pacote malformada")
         name = str(entry.get("name", "?"))
-        listed.append((name, str(entry.get("version", ""))))
+        item = (name, str(entry.get("version", "")))
+        listed.append(item)
+        if _applies_here(entry.get("marker"), match.group(1)):
+            here.append(item)
         if entry.get("sdist") and not entry.get("wheels"):
             only_source.append(name)
     if only_source:
         raise SdistOnly(only_source)
-    return LockInfo(match.group(1), lock_sha256(raw), tuple(listed))
+    return LockInfo(match.group(1), lock_sha256(raw), tuple(listed), tuple(here))
 
 
 def is_current_lock(

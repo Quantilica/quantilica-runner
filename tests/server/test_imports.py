@@ -23,6 +23,9 @@ HTTPX_MODULES = {"ledger/transport.py", "ledgerapi.py"}
 ANALYTICS_MODULES = {"build_child.py"}
 #: Módulos de linha de comando, os únicos que importam o ``typer``.
 TYPER_MODULES = {"cli.py", "cli_update.py", "cli_setup.py"}
+#: Terceiros permitidos só nos módulos de ``generations``: ``packaging`` para os
+#: marcadores do lock (decisão de 31/12/2026, espelhada em ``test_boundaries.py``).
+GENERATIONS_EXTERNAL = {"packaging"}
 #: Só biblioteca padrão (mais os irmãos do próprio pacote).
 STDLIB_ONLY = {
     "ledger/errors.py",
@@ -67,6 +70,8 @@ def _allowed(module: str, level: int, relative_path: str) -> str | None:
         return "httpx2 só pode ser importado em ledger/transport.py"
     if top in sys.stdlib_module_names or top == "__future__":
         return None
+    if top in GENERATIONS_EXTERNAL and relative_path.startswith("generations/"):
+        return None  # exceção de 31/12/2026: marcadores do lock, só em generations
     if relative_path in STDLIB_ONLY:
         return f"{relative_path} só pode usar a biblioteca padrão"
     if top == "quantilica":

@@ -25,6 +25,9 @@ PURE = {
     "failure", "durations", "paths", "config", "units",
 }  # fmt: skip
 PURE_PACKAGES = ("generations",)
+#: Única dependência de terceiros permitida em ``generations``: os marcadores do lock
+#: (``packaging.markers``). Exceção decidida em 31/12/2026; ver ``test_imports.py``.
+PURE_PACKAGES_EXTERNAL = ("packaging",)
 #: Só ``typer`` e a biblioteca padrão no topo; o ledger não aparece nem por tabela.
 LIGHT = {"cli", "cli_update", "cli_setup", "status", "setup"}
 #: Único módulo que fala HTTP com o transporte do servidor embutido.
@@ -191,6 +194,10 @@ def find_violations(root: Path) -> list[str]:
                     or _under(name, PREFIX)
                     or _under(name, "quantilica.core")
                     or name == "quantilica"
+                    or (
+                        relative.split("/")[0] in PURE_PACKAGES
+                        and _top(name) in PURE_PACKAGES_EXTERNAL
+                    )
                 ):
                     reason = f"{name} fora de biblioteca padrão e quantilica.core"
             if reason is None and kind == "ledgerapi":
@@ -291,6 +298,12 @@ def write(root: Path, files: dict[str, str]) -> None:
         ({"cli.py": "import requests\n"}, "no topo"),
         ({"status.py": "from quantilica.core import http\n"}, "no topo"),
         ({"setup.py": "from quantilica.runner import ledgerapi\n"}, "alcança o ledger"),
+        # A exceção de packaging vale só em generations (decisão de 31/12/2026).
+        ({"deposit.py": "import packaging\n"}, "fora de biblioteca padrão"),
+        (
+            {"generations/lockfile.py": "import requests\n"},
+            "fora de biblioteca padrão",
+        ),
         (
             {"cli.py": "def run():\n    from quantilica.runner import ledger\n"},
             "alcança o ledger",

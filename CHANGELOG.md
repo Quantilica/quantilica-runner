@@ -44,6 +44,9 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
   `UV_INDEX_STRATEGY`, e não mais pela linha de comando: uma credencial na URL do
   índice deixa de aparecer no `argv` do processo e na mensagem de falha.
 - Classificador do Python 3.14 no `pyproject.toml`.
+- A regra de fronteira de `generations` ganhou uma exceção: o módulo pode importar
+  `packaging`, só para os marcadores do lock. Nos demais módulos e para outros
+  terceiros, a regra não muda (decidido em 31/12/2026; ver `tests/test_boundaries.py`).
 
 ### Pendente
 

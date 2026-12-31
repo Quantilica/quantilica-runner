@@ -5,6 +5,27 @@ Cliente de operação público da Quantilica: um servidor de ledger embutido
 
 **Estado:** em desenvolvimento. Ainda não há versão publicada.
 
+## Instalação
+
+Requer Python 3.12 ou mais novo e o [`uv`](https://docs.astral.sh/uv/).
+
+Ainda não há versão do runner publicada no PyPI. Por enquanto, instale a partir de um
+checkout, junto do comando `quantilica` (pacote `quantilica-cli`, que está no PyPI):
+
+```
+git clone https://github.com/Quantilica/quantilica-runner.git
+uv tool install quantilica-cli --with ./quantilica-runner
+quantilica runner --help
+```
+
+A conversão para o lake precisa do extra `lake`, que traz o `quantilica-analytics`.
+Esse pacote não está no PyPI: passe o índice público da Quantilica na instalação:
+
+```
+uv tool install quantilica-cli --index https://index.quantilica.com/simple/ \
+  --with "./quantilica-runner[lake]"
+```
+
 ## O que existe
 
 O pacote entra no `quantilica` como o grupo de comandos `quantilica runner`

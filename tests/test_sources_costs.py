@@ -309,8 +309,11 @@ def test_parse_costs_missing_field() -> None:
 
 # --- Higiene dos arquivos ---------------------------------------------------------
 
+# Palavras genéricas de rascunho. Os nomes de infraestrutura não ficam neste arquivo
+# público: a lista da organização (segredo HYGIENE_TERMS) cobre README e CHANGELOG
+# no workflow public-hygiene.yml.
 _INTERNAL = re.compile(
-    r"\b(ensaio|nota|notas|plano|planos|adr|desenho|fedora|vps|principal)\b",
+    r"\b(ensaio|nota|notas|plano|planos|adr|desenho|principal)\b",
     re.IGNORECASE,
 )
 

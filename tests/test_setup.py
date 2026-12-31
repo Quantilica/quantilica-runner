@@ -29,6 +29,20 @@ from quantilica.runner.sources import (
 )
 
 runner = CliRunner()
+
+
+@pytest.fixture(autouse=True)
+def _ajuda_sem_cor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ajuda em texto puro e com largura fixa, qualquer que seja o terminal do host.
+
+    Com ``FORCE_COLOR`` ou ``GITHUB_ACTIONS`` (como na CI), o Typer decide cor ao ser
+    importado e o Rich intercala códigos de cor dentro dos nomes das opções; a 80
+    colunas corta nomes longos. Fixa-se a decisão no momento do teste.
+    """
+    monkeypatch.setattr("typer.rich_utils.FORCE_TERMINAL", False)
+    monkeypatch.setattr("typer.rich_utils.MAX_WIDTH", 200)
+
+
 RESTRICTED = sorted(restricted_sources())[0]
 
 

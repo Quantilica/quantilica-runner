@@ -402,7 +402,10 @@ def test_generation_info_is_complete_and_readable_by_the_reader(
     read = read_generation(base, gen_id)
     assert read.capabilities == Capabilities(True, False, True, False)
     text = json.dumps(info)
-    assert "/home" not in text and os.environ.get("USER", "?") not in text
+    # Sem caminho pessoal. Não se procura o nome do usuário solto: na CI ele é
+    # "runner", que aparece em "quantilica-runner" e não é vazamento.
+    usuario = os.environ.get("USER", "?")
+    assert "/home" not in text and f"/{usuario}" not in text
 
 
 def test_linked_sources_keeps_only_linked_ones() -> None:

@@ -46,7 +46,10 @@ from quantilica.runner.generations.lockfile import (
 
 def _probe_pythons() -> list[str]:
     with tempfile.TemporaryDirectory(prefix="quantilica-sonda-") as tmp:
-        return installed_managed_pythons(World(Path(tmp)))
+        found = installed_managed_pythons(World(Path(tmp)))
+    # O mundo de teste exige Python >= 3.12 (requires-python dos pacotes de mentira):
+    # uma versão mais velha instalada no host não serve para o lock.
+    return [p for p in found if tuple(int(n) for n in p.split(".")) >= (3, 12)]
 
 
 PYTHONS = _probe_pythons()

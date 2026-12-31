@@ -19,7 +19,7 @@ classifiers = [
 ]
 dependencies = [
     "quantilica-core[ledger-contract]>=0.43.0",
-    "typer>=0.16",
+    "typer>=0.18",
 ]
 
 [project.optional-dependencies]
@@ -33,7 +33,7 @@ runner = "quantilica.runner.cli:app"
 dev = [
     "ruff>=0.9.0",
     "pyright>=1.1.380",
-    "pytest>=8.0.0",
+    "pytest>=8.1",
     "pytest-cov>=7.1",
     "quantilica-analytics>=0.29.0",
     "pyarrow>=22.0.0",

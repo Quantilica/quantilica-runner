@@ -104,8 +104,8 @@ def test_every_source_declares_personal_data() -> None:
 def test_personal_data_sources() -> None:
     assert personal_data_sources() == frozenset(
         {
-            "anac", "antt", "camara", "capes", "cvm", "datasus", "pgfn",
-            "rfb-cnpj", "transparencia-sp", "tse",
+            "anac", "aneel", "anp", "antt", "camara", "capes", "cvm", "datasus",
+            "pgfn", "rfb-cnpj", "transparencia-sp", "tse",
         }
     )  # fmt: skip
     assert not personal_data_sources() & restricted_sources()

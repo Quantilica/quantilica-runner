@@ -23,7 +23,7 @@ pool = "network-light"
 subpasta_bruto = "aneel"
 plano_excluido = false
 restricao = false
-dados_pessoais = false
+dados_pessoais = true
 cadencia = "daily"
 tls_legado = false
 
@@ -34,7 +34,7 @@ pool = "heavy-io"
 subpasta_bruto = "anp"
 plano_excluido = false
 restricao = false
-dados_pessoais = false
+dados_pessoais = true
 cadencia = "monthly"
 tls_legado = false
 

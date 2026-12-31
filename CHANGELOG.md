@@ -21,7 +21,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
   reconstrução continua o mesmo run do `lake_build` (pula o que já converteu, reconverte
   o resto com `force`), em vez de recomeçar do zero. Vale quando o `quantilica-analytics`
   da geração expõe `RESUMES_FORCED_RUN`; a capacidade é conferida no Python da geração
-  e, sem ela, o run recomeça do zero como antes. O piso do analytics não mudou.
+  e, sem ela, o run recomeça do zero como antes. O piso do analytics é a 0.29.0, a
+  primeira com a capacidade, e o do `quantilica-core` é a 0.43.0.
 - Gerações do ambiente com lock exato, conferências antes da troca e ponteiro atômico.
 - Configuração em `runner.toml` com validação campo a campo, tabelas de fontes e de
   custos e unidades do systemd geradas sem ativar nada.

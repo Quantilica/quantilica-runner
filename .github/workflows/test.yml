@@ -29,7 +29,3 @@ jobs:
       pyright: blocking
       pyright-with: true
       timeout-minutes: 20
-      # PROVISÓRIO: o piso roda sem as fontes do `pyproject.toml`, e o contrato do
-      # ledger ainda não está em nenhum release do core. Volta a `blocking` junto
-      # com a saída de `[tool.uv.sources]`.
-      piso: "off"

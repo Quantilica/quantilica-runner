@@ -95,8 +95,7 @@ só o caminho, com conteúdo diferente, não é recusado.
   host que registre as versões). Sem versões registradas, a rodada termina sem
   converter nada.
 - O servidor do ledger não tem comando próprio nem modo exposto na rede; é embutido.
-- Não há versão publicada nem índice com o pacote. Enquanto o contrato do ledger não
-  tem release no `quantilica-core`, o `pyproject.toml` aponta para checkouts locais.
+- Não há versão publicada nem índice com o pacote.
 
 ## Desenvolvimento
 

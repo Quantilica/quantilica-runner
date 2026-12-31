@@ -18,14 +18,13 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-    # PROVISÓRIO: o piso sobe para o release do core que trouxer o contrato do ledger.
-    "quantilica-core[ledger-contract]>=0.42.0",
+    "quantilica-core[ledger-contract]>=0.43.0",
     "typer>=0.16",
 ]
 
 [project.optional-dependencies]
 # Conversão do bruto em lake: só a geração que converte precisa disto.
-lake = ["quantilica-analytics>=0.24.2"]
+lake = ["quantilica-analytics>=0.29.0"]
 
 [project.entry-points."quantilica.commands"]
 runner = "quantilica.runner.cli:app"
@@ -36,7 +35,7 @@ dev = [
     "pyright>=1.1.380",
     "pytest>=8.0.0",
     "pytest-cov>=7.1",
-    "quantilica-analytics>=0.24.2",
+    "quantilica-analytics>=0.29.0",
     "pyarrow>=22.0.0",
 ]
 
@@ -60,13 +59,6 @@ url = "https://index.quantilica.com/simple/"
 [[tool.uv.index]]
 name = "pypi"
 url = "https://pypi.org/simple/"
-
-# PROVISÓRIO: sai antes do primeiro release. O contrato do ledger ainda não tem release
-# do core; até lá o core vem de um commit fixo do repositório público.
-[tool.uv.sources]
-quantilica-core = { git = "https://github.com/Quantilica/quantilica-core", rev = "b5e84e5192f9cb5c9b8ce0a718c39dbdb52e6dbb" }
-# PROVISÓRIO: sai quando o quantilica-analytics tiver release com a retomada de run com force.
-quantilica-analytics = { path = "../runner-analytics-force", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

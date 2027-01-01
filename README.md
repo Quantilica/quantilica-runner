@@ -35,8 +35,8 @@ O pacote entra no `quantilica` como o grupo de comandos `quantilica runner`
 |---|---|
 | `quantilica runner run FONTE` | Uma rodada da fonte: preparo, coleta, registro, conversão e resumo. Trava por fonte, pools de recursos, controle de disco, tempo limite, repetição e retomada de rodada interrompida. |
 | `quantilica runner status` | Estado de cada fonte, geração em uso e espaço livre (`--json`, `--auditar`). |
-| `quantilica runner setup` | Confere os pré-requisitos, grava o `runner.toml` e monta a primeira geração. Não ativa nada no systemd: imprime os comandos. |
-| `quantilica runner units --destino PASTA` | Escreve as unidades do systemd. Não habilita nem inicia nenhuma. |
+| `quantilica runner setup` | Confere os pré-requisitos, grava o `runner.toml` e monta a primeira geração. Não ativa nada no systemd: imprime os comandos. <!-- hygiene-ok --> |
+| `quantilica runner units --destino PASTA` | Escreve as unidades do systemd. Não habilita nem inicia nenhuma. <!-- hygiene-ok --> |
 | `quantilica runner lock --saida ARQ` | Resolve as dependências nos índices e grava o `pylock.toml`. |
 | `quantilica runner update` | Monta uma geração a partir do lock, confere, troca de forma atômica e volta para a anterior com `--voltar` (`--dry-run`, `--forcar`, `--manter`, `--esperar`). |
 
@@ -128,7 +128,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright
 ```
 
 Marcas de teste: `slow` (volume sintético), `contract`, `embedded_only`, `lake`
-(precisa do analytics e do pyarrow), `systemd` (precisa do `systemd-analyze`),
+(precisa do analytics e do pyarrow), `systemd` (precisa do `systemd-analyze`), <!-- hygiene-ok -->
 `real_fetcher` e `network` (reservas: nenhum teste as usa hoje e nunca rodam por padrão) e `fs_real` (precisa de
 `QUANTILICA_TEST_FS_DIR` apontando para o sistema de arquivos a verificar).
 

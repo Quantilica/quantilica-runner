@@ -25,7 +25,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
   primeira com a capacidade, e o do `quantilica-core` é a 0.43.0.
 - Gerações do ambiente com lock exato, conferências antes da troca e ponteiro atômico.
 - Configuração em `runner.toml` com validação campo a campo, tabelas de fontes e de
-  custos e unidades do systemd geradas sem ativar nada.
+  custos e unidades do systemd geradas sem ativar nada. <!-- hygiene-ok -->
 - Campo `dados_pessoais` na tabela de fontes e aviso no `setup` quando alguma fonte
   escolhida identifica pessoas naturais (não bloqueia, não pede resposta e não muda o
   código de saída). A redistribuição restrita segue exigindo aceite.

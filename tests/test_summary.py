@@ -216,6 +216,8 @@ def test_history_appends_one_line_per_round(tmp_path: Path) -> None:
     folders = _folders(tmp_path)
     now = _ts(2026)
     record(folders, _summary("u1"), now=now)
+    # A rotação compara o ano de ``now`` com o da data de modificação do arquivo.
+    os.utime(folders.history, (now, now))
     record(folders, _summary("u2", exit_code=1), now=now)
     lines = folders.history.read_text().splitlines()
     assert [json.loads(x)["run_uid"] for x in lines] == ["u1", "u2"]
